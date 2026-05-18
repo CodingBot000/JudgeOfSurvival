@@ -12,11 +12,11 @@ import {
   Gauge,
   HeartPulse,
   Languages,
+  LogOut,
   MessageCircle,
   Package,
   Pause,
   Play,
-  RotateCcw,
   Save,
   Scale,
   ScrollText,
@@ -63,6 +63,7 @@ import {
   expireSpeechBubbles,
   summarizeSpeechBubbles,
 } from "./ui/speech-bubbles/speech-bubble-scheduler.js";
+import { GameMusic } from "./audio/GameMusic.jsx";
 
 const NAV_ITEMS = [
   { id: "trial", labelKey: "web.nav.trial", Icon: Waves },
@@ -140,6 +141,21 @@ const CHARACTER_BADGES = {
   stowaway: { ko: "의심", en: "Suspect", tone: "suspect" },
 };
 
+const MUSIC_TRACKS = {
+  menu: {
+    id: "soliloquy",
+    src: "/music/bgm/Soliloquy.mp3",
+    volume: 0.68,
+  },
+  gameplay: {
+    id: "forest",
+    src: "/music/bgm/forest.ogg",
+    volume: 0.62,
+  },
+};
+
+const MUSIC_ENABLED = true;
+
 const cx = (...parts) => parts.filter(Boolean).join(" ");
 
 export default function App() {
@@ -151,14 +167,21 @@ export default function App() {
   const [screen, setScreen] = useState("trial");
   const [activePanel, setActivePanel] = useState(null);
   const [debugOpen, setDebugOpen] = useState(false);
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const [dismissedOverlayId, setDismissedOverlayId] = useState("");
   const [hasSavedGame, setHasSavedGame] = useState(() => hasCompatibleSave(scenario));
   const [speechBubbles, setSpeechBubbles] = useState(() => createSpeechBubbleState());
   const done = scenario.rules.isJudgementDone(game);
   const hasStarted = appScreen === "game";
+  const musicTrack = MUSIC_ENABLED
+    ? hasStarted
+      ? MUSIC_TRACKS.gameplay
+      : MUSIC_TRACKS.menu
+    : null;
   const previousDone = useRef(done);
   const autoSaveElapsed = useRef(game.simulation?.elapsedSeconds || 0);
   const gameRef = useRef(game);
+  const exitConfirmWasPaused = useRef(null);
   const uiBlockersRef = useRef({
     activePanel,
     debugOpen,
@@ -283,6 +306,18 @@ export default function App() {
       snapshot.intro_story_screen = appScreen === "introStory";
       snapshot.intro_story_index = introStoryIndex;
       snapshot.selected_chapter_id = selectedChapterId;
+      snapshot.exit_confirm_open = exitConfirmOpen;
+      snapshot.music = musicTrack
+        ? {
+            enabled: true,
+            desired_track_id: musicTrack.id,
+            desired_src: musicTrack.src,
+          }
+        : {
+            enabled: false,
+            desired_track_id: "",
+            desired_src: "",
+          };
       return JSON.stringify(snapshot);
     };
     const renderText = () => renderTextFor(game);
@@ -304,8 +339,10 @@ export default function App() {
   }, [
     appScreen,
     eventOverlay,
+    exitConfirmOpen,
     game,
     introStoryIndex,
+    musicTrack,
     scenario,
     screen,
     selectedChapterId,
@@ -342,14 +379,6 @@ export default function App() {
     autoSaveElapsed.current = saved.simulation?.elapsedSeconds || 0;
   };
 
-  const restart = () => {
-    setGame(createInitialState(scenario, { language: game.language }));
-    setSpeechBubbles(createSpeechBubbleState());
-    setScreen("trial");
-    setActivePanel(null);
-    setDismissedOverlayId("");
-  };
-
   const openIntroStory = (chapterId) => {
     setSelectedChapterId(chapterId);
     setIntroStoryIndex(0);
@@ -379,6 +408,36 @@ export default function App() {
     setIntroStoryIndex((current) => Math.max(0, current - 1));
   };
 
+  const openExitConfirm = () => {
+    exitConfirmWasPaused.current = Boolean(game.simulation?.isPaused);
+    setExitConfirmOpen(true);
+    runCommand({ type: COMMAND_TYPES.SET_PAUSED, isPaused: true });
+  };
+
+  const cancelExitConfirm = () => {
+    const wasPaused = exitConfirmWasPaused.current;
+    exitConfirmWasPaused.current = null;
+    setExitConfirmOpen(false);
+    if (wasPaused === false) {
+      runCommand({ type: COMMAND_TYPES.SET_PAUSED, isPaused: false });
+    }
+  };
+
+  const confirmExitToMainMenu = () => {
+    exitConfirmWasPaused.current = null;
+    setExitConfirmOpen(false);
+    setGame(createInitialState(scenario, { language: game.language }));
+    setSpeechBubbles(createSpeechBubbleState());
+    setScreen("trial");
+    setActivePanel(null);
+    setDebugOpen(false);
+    setDismissedOverlayId("");
+    setSelectedChapterId(null);
+    setIntroStoryIndex(0);
+    autoSaveElapsed.current = 0;
+    setAppScreen("mainMenu");
+  };
+
   const openPanel = (panel) => {
     setActivePanel(panel);
     setScreen(panel);
@@ -396,30 +455,45 @@ export default function App() {
   };
 
   if (appScreen === "intro") {
-    return <IntroScreen onStart={() => setAppScreen("mainMenu")} />;
+    return (
+      <>
+        <GameMusic track={musicTrack} />
+        <IntroScreen onStart={() => setAppScreen("mainMenu")} />
+      </>
+    );
   }
 
   if (appScreen === "mainMenu") {
-    return <MainMenuScreen onPlayChapter={openIntroStory} />;
+    return (
+      <>
+        <GameMusic track={musicTrack} />
+        <MainMenuScreen onPlayChapter={openIntroStory} />
+      </>
+    );
   }
 
   if (appScreen === "introStory") {
     return (
-      <IntroStoryScreen
-        entry={lifeboatIntroStoryKo[introStoryIndex]}
-        index={introStoryIndex}
-        total={lifeboatIntroStoryKo.length}
-        onNext={nextIntroStory}
-        onPrev={previousIntroStory}
-        onSkip={startSelectedChapter}
-        onPlay={startSelectedChapter}
-      />
+      <>
+        <GameMusic track={musicTrack} />
+        <IntroStoryScreen
+          entry={lifeboatIntroStoryKo[introStoryIndex]}
+          index={introStoryIndex}
+          total={lifeboatIntroStoryKo.length}
+          onNext={nextIntroStory}
+          onPrev={previousIntroStory}
+          onSkip={startSelectedChapter}
+          onPlay={startSelectedChapter}
+        />
+      </>
     );
   }
 
   return (
-    <div className={cx("app-shell", debugOpen && "debug-open")}>
-      <header className="app-header">
+    <>
+      <GameMusic track={musicTrack} />
+      <div className={cx("app-shell", debugOpen && "debug-open")}>
+        <header className="app-header">
         <div className="brand-lockup">
           <span className="brand-mark" aria-hidden="true">
             <Anchor size={26} />
@@ -535,9 +609,9 @@ export default function App() {
           <span>{t("web.save")}</span>
         </button>
         <div className="action-spacer" />
-        <button id="restart-btn" type="button" onClick={restart}>
-          <RotateCcw size={18} aria-hidden="true" />
-          <span>{t("ui.button.restart")}</span>
+        <button id="exit-game-btn" type="button" onClick={openExitConfirm}>
+          <LogOut size={18} aria-hidden="true" />
+          <span>{t("ui.button.exit_game")}</span>
         </button>
         <button
           id="finish-chapter-btn"
@@ -594,6 +668,13 @@ export default function App() {
         </OverlayPanel>
       )}
 
+      {exitConfirmOpen && (
+        <ExitConfirmDialog
+          onConfirm={confirmExitToMainMenu}
+          onCancel={cancelExitConfirm}
+        />
+      )}
+
       <EventOverlay
         event={eventOverlay}
         labels={{
@@ -602,7 +683,8 @@ export default function App() {
         }}
         onClose={closeEventOverlay}
       />
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -670,6 +752,34 @@ function OverlayPanel({ title, icon, children, onClose }) {
           </button>
         </header>
         <div className="modal-body">{children}</div>
+      </aside>
+    </div>
+  );
+}
+
+function ExitConfirmDialog({ onConfirm, onCancel }) {
+  return (
+    <div className="modal-backdrop exit-confirm-backdrop" role="presentation">
+      <aside
+        className="exit-confirm-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="exit-confirm-title"
+      >
+        <p id="exit-confirm-title">종료하시겠습니까?</p>
+        <div className="exit-confirm-actions">
+          <button
+            id="exit-confirm-yes"
+            type="button"
+            className="primary-action"
+            onClick={onConfirm}
+          >
+            예
+          </button>
+          <button id="exit-confirm-no" type="button" onClick={onCancel}>
+            아니오
+          </button>
+        </div>
       </aside>
     </div>
   );
@@ -835,20 +945,26 @@ function TimeControlBar({
 function StatusStrip({ game, scenario, t }) {
   const items = STATUS_OVERVIEW.map((metric) => {
     const Icon = STATUS_ICONS[metric.icon] || Gauge;
+    const status = statusParts(game, scenario, metric.id, metric.labelKey, t);
     return {
       Icon,
       delta: scenario.rules.getBoatDelta(game, metric.id),
-      text: statusText(game, scenario, metric.id, metric.labelKey, t),
+      ...status,
     };
   });
 
   return (
     <section className="status-strip" aria-label="Chapter status">
-      {items.map(({ Icon, text, delta }) => (
-        <div className="status-pill" key={text}>
+      {items.map(({ Icon, label, value, delta }) => (
+        <div className="status-pill" key={`${label}-${value}`}>
           <Icon size={17} aria-hidden="true" />
-          <span>{text}</span>
-          <DeltaValue delta={delta} />
+          <span className="status-pill-text">
+            <span className="status-pill-label">{label}</span>
+            <span className="status-pill-value">
+              {value}
+              <DeltaValue delta={delta} />
+            </span>
+          </span>
         </div>
       ))}
     </section>
@@ -1315,6 +1431,15 @@ function scenarioMetricValue(game, scenario, id) {
     return scenario.rules.aliveCount(game);
   }
   return Number(game.boat?.[id] || 0);
+}
+
+function statusParts(game, scenario, id, labelKey, t) {
+  const text = statusText(game, scenario, id, labelKey, t);
+  const [label, ...valueParts] = text.split(/[:：]/);
+  return {
+    label: label.trim(),
+    value: valueParts.join(":").trim() || text.trim(),
+  };
 }
 
 function statusText(game, scenario, id, labelKey, t) {

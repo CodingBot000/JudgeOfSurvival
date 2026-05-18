@@ -680,23 +680,27 @@ button:disabled {
 
 .status-strip {
   min-width: 0;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(62px, 1fr));
+  display: flex;
+  justify-content: flex-end;
   gap: 6px;
   align-items: stretch;
+  overflow: hidden;
 }
 
 .status-pill {
-  min-width: 0;
+  flex: 0 1 auto;
+  width: max-content;
+  min-width: 58px;
+  max-width: 132px;
   min-height: 48px;
-  padding: 6px 7px;
+  padding: 6px 9px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.018)),
     rgba(9, 11, 12, 0.9);
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, max-content);
   align-items: center;
   gap: 6px;
   color: var(--ink);
@@ -708,12 +712,34 @@ button:disabled {
   flex: 0 0 auto;
 }
 
-.status-pill span {
+.status-pill-text {
   min-width: 0;
-  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+}
+
+.status-pill-label,
+.status-pill-value {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 11px;
   font-weight: 800;
-  line-height: 1.12;
+  line-height: 1;
+}
+
+.status-pill-label {
+  color: var(--ink-muted);
+}
+
+.status-pill-value {
+  color: var(--ink);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
 }
 
 .screen-frame {
@@ -1101,7 +1127,7 @@ button:disabled {
 }
 
 .boat-person {
-  --body-height: clamp(64px, min(12vw, 23dvh), 104px);
+  --body-height: clamp(51px, min(9.6vw, 18.4dvh), 83px);
   --portrait-size: clamp(18px, calc(var(--body-height) * 0.29), 30px);
   position: absolute;
   z-index: 2;
@@ -1181,8 +1207,8 @@ button:disabled {
   position: absolute;
   z-index: 5;
   left: 50%;
-  top: 0;
-  --bubble-offset: 10px;
+  top: calc(var(--body-height) * 0.18);
+  --bubble-offset: 4px;
   width: max-content;
   max-width: 136px;
   transform: translate(-50%, calc(-100% - var(--bubble-offset)));
@@ -1590,6 +1616,48 @@ button:disabled {
 
 .modal-body .log-list {
   max-height: none;
+}
+
+.exit-confirm-backdrop {
+  z-index: 32;
+}
+
+.exit-confirm-panel {
+  width: min(320px, calc(100dvw - 32px));
+  min-height: 132px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  padding: 22px 20px;
+  border: 1px solid rgba(230, 219, 190, 0.26);
+  border-radius: 8px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.018)),
+    #070909;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.68);
+}
+
+.exit-confirm-panel p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.25;
+  text-align: center;
+  word-break: keep-all;
+}
+
+.exit-confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.exit-confirm-actions button {
+  min-width: 0;
+  min-height: 38px;
+  font-weight: 900;
 }
 
 .details-panel,
@@ -2032,12 +2100,14 @@ button:disabled {
   }
 
   .status-strip {
-    grid-template-columns: repeat(6, minmax(48px, 1fr));
+    gap: 5px;
   }
 
   .status-pill {
     min-height: 44px;
-    padding: 5px 6px;
+    min-width: 52px;
+    max-width: 124px;
+    padding: 5px 7px;
   }
 
   .status-pill svg {
@@ -2045,7 +2115,8 @@ button:disabled {
     height: 15px;
   }
 
-  .status-pill span {
+  .status-pill-label,
+  .status-pill-value {
     font-size: 10px;
   }
 
@@ -2140,16 +2211,16 @@ button:disabled {
   .status-pill {
     height: 44px;
     min-height: 0;
+    min-width: 48px;
+    max-width: 118px;
     padding: 4px 5px;
     gap: 4px;
     overflow: hidden;
   }
 
-  .status-pill span:not(.delta-value) {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
+  .status-pill-label,
+  .status-pill-value {
+    font-size: 10px;
     line-height: 1.05;
   }
 
@@ -2171,11 +2242,11 @@ button:disabled {
   }
 
   .boat-person {
-    --body-height: clamp(56px, min(12vw, 23dvh), 88px);
+    --body-height: clamp(45px, min(9.6vw, 18.4dvh), 70px);
   }
 
   .speech-bubble {
-    --bubble-offset: 8px;
+    --bubble-offset: 3px;
     max-width: 132px;
     padding: 4px 6px;
     font-size: 8px;
@@ -2301,7 +2372,9 @@ button:disabled {
   }
 
   .status-strip {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    align-content: flex-start;
     gap: 4px;
   }
 
@@ -2368,7 +2441,7 @@ button:disabled {
   }
 
   .boat-person {
-    --body-height: clamp(54px, min(16vw, 19dvh), 84px);
+    --body-height: clamp(43px, min(12.8vw, 15.2dvh), 67px);
   }
 
   .current-focus {
@@ -2454,17 +2527,15 @@ button:disabled {
   }
 
   .status-pill {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, max-content);
     justify-items: stretch;
     text-align: left;
     gap: 2px;
   }
 
-  .status-pill span:not(.delta-value) {
-    display: block;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    overflow: hidden;
+  .status-pill-label,
+  .status-pill-value {
+    font-size: 10px;
   }
 
   .status-pill .delta-value {
