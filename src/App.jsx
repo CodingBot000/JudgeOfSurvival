@@ -53,6 +53,7 @@ import {
 } from "./game-adapters/local-save.js";
 import { EventOverlay } from "./event-overlay/EventOverlay.jsx";
 import { buildEventOverlayEvent } from "./event-overlay/event-overlay-model.js";
+import { MainMenuScreen } from "./main-menu/MainMenuScreen.jsx";
 import { SpeechBubbleLayer } from "./ui/speech-bubbles/SpeechBubbleLayer.jsx";
 import {
   advanceSpeechBubbles,
@@ -142,7 +143,7 @@ const cx = (...parts) => parts.filter(Boolean).join(" ");
 export default function App() {
   const scenario = DEFAULT_SCENARIO;
   const [game, setGame] = useState(() => createInitialState(scenario));
-  const [hasStarted, setHasStarted] = useState(false);
+  const [appScreen, setAppScreen] = useState("intro");
   const [screen, setScreen] = useState("trial");
   const [activePanel, setActivePanel] = useState(null);
   const [debugOpen, setDebugOpen] = useState(false);
@@ -150,6 +151,7 @@ export default function App() {
   const [hasSavedGame, setHasSavedGame] = useState(() => hasCompatibleSave(scenario));
   const [speechBubbles, setSpeechBubbles] = useState(() => createSpeechBubbleState());
   const done = scenario.rules.isJudgementDone(game);
+  const hasStarted = appScreen === "game";
   const previousDone = useRef(done);
   const autoSaveElapsed = useRef(game.simulation?.elapsedSeconds || 0);
   const gameRef = useRef(game);
@@ -272,7 +274,8 @@ export default function App() {
           }
         : null;
       snapshot.speech_bubbles = summarizeSpeechBubbles(speechBubbles, performance.now());
-      snapshot.intro_screen = !hasStarted;
+      snapshot.intro_screen = appScreen === "intro";
+      snapshot.main_menu_screen = appScreen === "mainMenu";
       return JSON.stringify(snapshot);
     };
     const renderText = () => renderTextFor(game);
@@ -291,7 +294,7 @@ export default function App() {
       delete window.render_game_to_text;
       delete window.advanceTime;
     };
-  }, [eventOverlay, game, hasStarted, scenario, screen, speechBubbles]);
+  }, [appScreen, eventOverlay, game, scenario, screen, speechBubbles]);
 
   const languageOptions = useMemo(() => getLanguageOptions(game), [game.language]);
 
@@ -347,8 +350,12 @@ export default function App() {
     }
   };
 
-  if (!hasStarted) {
-    return <IntroScreen onStart={() => setHasStarted(true)} />;
+  if (appScreen === "intro") {
+    return <IntroScreen onStart={() => setAppScreen("mainMenu")} />;
+  }
+
+  if (appScreen === "mainMenu") {
+    return <MainMenuScreen onPlayChapter={() => setAppScreen("game")} />;
   }
 
   return (
