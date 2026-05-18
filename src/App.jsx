@@ -438,6 +438,32 @@ export default function App() {
     setAppScreen("mainMenu");
   };
 
+  const cycleTimeMode = () => {
+    setGame((current) => {
+      const simulation = current.simulation || {};
+      if (simulation.isPaused) {
+        const resumed = applyCommand(current, scenario, {
+          type: COMMAND_TYPES.SET_PAUSED,
+          isPaused: false,
+        });
+        return applyCommand(resumed, scenario, {
+          type: COMMAND_TYPES.SET_TIME_SCALE,
+          timeScale: 1,
+        });
+      }
+      if (Number(simulation.timeScale || 1) === 1) {
+        return applyCommand(current, scenario, {
+          type: COMMAND_TYPES.SET_TIME_SCALE,
+          timeScale: 2,
+        });
+      }
+      return applyCommand(current, scenario, {
+        type: COMMAND_TYPES.SET_PAUSED,
+        isPaused: true,
+      });
+    });
+  };
+
   const openPanel = (panel) => {
     setActivePanel(panel);
     setScreen(panel);
@@ -504,20 +530,19 @@ export default function App() {
           </div>
         </div>
 
-        <StatusStrip game={game} scenario={scenario} t={t} />
+        <StatusStrip
+          game={game}
+          scenario={scenario}
+          t={t}
+          done={done}
+          onOpenDetails={() => openPanel("details")}
+          onCycleTimeMode={cycleTimeMode}
+        />
       </header>
 
       <TimeControlBar
         game={game}
-        done={done}
         t={t}
-        onOpenDetails={() => openPanel("details")}
-        onPausedChange={(isPaused) =>
-          runCommand({ type: COMMAND_TYPES.SET_PAUSED, isPaused })
-        }
-        onTimeScaleChange={(timeScale) =>
-          runCommand({ type: COMMAND_TYPES.SET_TIME_SCALE, timeScale })
-        }
       />
 
       {debugOpen && (
@@ -866,11 +891,7 @@ function DebugField({ label, value }) {
 
 function TimeControlBar({
   game,
-  done,
   t,
-  onOpenDetails,
-  onPausedChange,
-  onTimeScaleChange,
 }) {
   const simulation = game.simulation || {};
   const elapsed = simulation.elapsedSeconds || 0;
@@ -895,7 +916,56 @@ function TimeControlBar({
         <span>{t("web.time.next_event", { time: formatDuration(nextEventIn) })}</span>
         <span>{t("web.time.next_card", { time: formatDuration(nextCardIn) })}</span>
       </div>
-      <div className="time-actions">
+    </section>
+  );
+}
+
+function currentTimeMode(simulation) {
+  if (simulation.isPaused) {
+    return {
+      id: "paused",
+      icon: Pause,
+      labelKey: "web.time.pause",
+    };
+  }
+  if (Number(simulation.timeScale || 1) === 2) {
+    return {
+      id: "speed-2",
+      icon: FastForward,
+      labelKey: "web.time.speed_2x",
+    };
+  }
+  return {
+    id: "speed-1",
+    icon: Play,
+    labelKey: "web.time.speed_1x",
+  };
+}
+
+function StatusStrip({
+  game,
+  scenario,
+  t,
+  done,
+  onOpenDetails,
+  onCycleTimeMode,
+}) {
+  const timeMode = currentTimeMode(game.simulation || {});
+  const TimeModeIcon = timeMode.icon;
+  const items = STATUS_OVERVIEW.map((metric) => {
+    const Icon = STATUS_ICONS[metric.icon] || Gauge;
+    const status = statusParts(game, scenario, metric.id, metric.labelKey, t);
+    return {
+      id: metric.id,
+      Icon,
+      delta: scenario.rules.getBoatDelta(game, metric.id),
+      ...status,
+    };
+  });
+
+  return (
+    <section className="status-strip" aria-label="Chapter status">
+      <div className="status-controls" aria-label="Simulation controls">
         <button
           id="time-details-panel-btn"
           type="button"
@@ -905,58 +975,18 @@ function TimeControlBar({
           <span>{t("web.panel.crisis")}</span>
         </button>
         <button
-          id="time-play-toggle"
+          id="time-mode-cycle"
           type="button"
+          className={cx("time-mode-cycle", timeMode.id)}
           disabled={done}
-          onClick={() => onPausedChange(!simulation.isPaused)}
+          onClick={onCycleTimeMode}
         >
-          {simulation.isPaused ? (
-            <Play size={16} aria-hidden="true" />
-          ) : (
-            <Pause size={16} aria-hidden="true" />
-          )}
-          <span>{simulation.isPaused ? t("web.time.resume") : t("web.time.pause")}</span>
-        </button>
-        <button
-          id="time-scale-1"
-          type="button"
-          className={cx(simulation.timeScale === 1 && "active")}
-          disabled={done}
-          onClick={() => onTimeScaleChange(1)}
-        >
-          <Play size={15} aria-hidden="true" />
-          <span>{t("web.time.speed_1x")}</span>
-        </button>
-        <button
-          id="time-scale-2"
-          type="button"
-          className={cx(simulation.timeScale === 2 && "active")}
-          disabled={done}
-          onClick={() => onTimeScaleChange(2)}
-        >
-          <FastForward size={15} aria-hidden="true" />
-          <span>{t("web.time.speed_2x")}</span>
+          <TimeModeIcon size={16} aria-hidden="true" />
+          <span>{t(timeMode.labelKey)}</span>
         </button>
       </div>
-    </section>
-  );
-}
-
-function StatusStrip({ game, scenario, t }) {
-  const items = STATUS_OVERVIEW.map((metric) => {
-    const Icon = STATUS_ICONS[metric.icon] || Gauge;
-    const status = statusParts(game, scenario, metric.id, metric.labelKey, t);
-    return {
-      Icon,
-      delta: scenario.rules.getBoatDelta(game, metric.id),
-      ...status,
-    };
-  });
-
-  return (
-    <section className="status-strip" aria-label="Chapter status">
-      {items.map(({ Icon, label, value, delta }) => (
-        <div className="status-pill" key={`${label}-${value}`}>
+      {items.map(({ id, Icon, label, value, delta }) => (
+        <div className={cx("status-pill", id)} key={`${label}-${value}`}>
           <Icon size={17} aria-hidden="true" />
           <span className="status-pill-text">
             <span className="status-pill-label">{label}</span>

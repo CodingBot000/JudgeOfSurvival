@@ -12,6 +12,7 @@ export function EventOverlay({ event, labels, onClose }) {
   const hasNext = slideIndex < slides.length - 1;
   const sceneImageSrc =
     slide?.imageMode === "scene" && slide.imageSrc ? slide.imageSrc : "";
+  const hasCharacterVisual = !sceneImageSrc && slide?.characters?.length > 0;
   const advanceOrClose = useCallback(() => {
     if (hasNext) {
       setSlideIndex((current) => Math.min(current + 1, slides.length - 1));
@@ -93,8 +94,14 @@ export function EventOverlay({ event, labels, onClose }) {
         </button>
       </div>
 
-      <section className={cx("event-overlay-stage", sceneImageSrc && "scene-mode")}>
-        {!sceneImageSrc && slide.characters.length > 0 && (
+      <section
+        className={cx(
+          "event-overlay-stage",
+          sceneImageSrc && "scene-mode",
+          !sceneImageSrc && !hasCharacterVisual && "text-mode",
+        )}
+      >
+        {hasCharacterVisual && (
           <div className="event-overlay-characters" aria-label="Event characters">
             {slide.characters.map((character) => (
               <figure className="event-overlay-character" key={character.id}>
