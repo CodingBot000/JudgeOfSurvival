@@ -54,6 +54,8 @@ import {
 import { EventOverlay } from "./event-overlay/EventOverlay.jsx";
 import { buildEventOverlayEvent } from "./event-overlay/event-overlay-model.js";
 import { MainMenuScreen } from "./main-menu/MainMenuScreen.jsx";
+import { lifeboatIntroStoryKo } from "./scenarios/lifeboat-of-greed/introStory.ko.js";
+import { IntroStoryScreen } from "./ui/intro-story/IntroStoryScreen.jsx";
 import { SpeechBubbleLayer } from "./ui/speech-bubbles/SpeechBubbleLayer.jsx";
 import {
   advanceSpeechBubbles,
@@ -144,6 +146,8 @@ export default function App() {
   const scenario = DEFAULT_SCENARIO;
   const [game, setGame] = useState(() => createInitialState(scenario));
   const [appScreen, setAppScreen] = useState("intro");
+  const [selectedChapterId, setSelectedChapterId] = useState(null);
+  const [introStoryIndex, setIntroStoryIndex] = useState(0);
   const [screen, setScreen] = useState("trial");
   const [activePanel, setActivePanel] = useState(null);
   const [debugOpen, setDebugOpen] = useState(false);
@@ -276,6 +280,9 @@ export default function App() {
       snapshot.speech_bubbles = summarizeSpeechBubbles(speechBubbles, performance.now());
       snapshot.intro_screen = appScreen === "intro";
       snapshot.main_menu_screen = appScreen === "mainMenu";
+      snapshot.intro_story_screen = appScreen === "introStory";
+      snapshot.intro_story_index = introStoryIndex;
+      snapshot.selected_chapter_id = selectedChapterId;
       return JSON.stringify(snapshot);
     };
     const renderText = () => renderTextFor(game);
@@ -294,7 +301,16 @@ export default function App() {
       delete window.render_game_to_text;
       delete window.advanceTime;
     };
-  }, [appScreen, eventOverlay, game, scenario, screen, speechBubbles]);
+  }, [
+    appScreen,
+    eventOverlay,
+    game,
+    introStoryIndex,
+    scenario,
+    screen,
+    selectedChapterId,
+    speechBubbles,
+  ]);
 
   const languageOptions = useMemo(() => getLanguageOptions(game), [game.language]);
 
@@ -334,6 +350,35 @@ export default function App() {
     setDismissedOverlayId("");
   };
 
+  const openIntroStory = (chapterId) => {
+    setSelectedChapterId(chapterId);
+    setIntroStoryIndex(0);
+    setAppScreen("introStory");
+  };
+
+  const startSelectedChapter = () => {
+    setScreen("trial");
+    setActivePanel(null);
+    setDebugOpen(false);
+    setDismissedOverlayId("");
+    setSpeechBubbles(createSpeechBubbleState());
+    setAppScreen("game");
+  };
+
+  const nextIntroStory = () => {
+    if (introStoryIndex >= lifeboatIntroStoryKo.length - 1) {
+      startSelectedChapter();
+      return;
+    }
+    setIntroStoryIndex((current) =>
+      Math.min(current + 1, lifeboatIntroStoryKo.length - 1),
+    );
+  };
+
+  const previousIntroStory = () => {
+    setIntroStoryIndex((current) => Math.max(0, current - 1));
+  };
+
   const openPanel = (panel) => {
     setActivePanel(panel);
     setScreen(panel);
@@ -355,7 +400,21 @@ export default function App() {
   }
 
   if (appScreen === "mainMenu") {
-    return <MainMenuScreen onPlayChapter={() => setAppScreen("game")} />;
+    return <MainMenuScreen onPlayChapter={openIntroStory} />;
+  }
+
+  if (appScreen === "introStory") {
+    return (
+      <IntroStoryScreen
+        entry={lifeboatIntroStoryKo[introStoryIndex]}
+        index={introStoryIndex}
+        total={lifeboatIntroStoryKo.length}
+        onNext={nextIntroStory}
+        onPrev={previousIntroStory}
+        onSkip={startSelectedChapter}
+        onPlay={startSelectedChapter}
+      />
+    );
   }
 
   return (
