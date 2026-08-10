@@ -1433,16 +1433,71 @@ button:disabled {
   user-select: none;
   pointer-events: none;
   backface-visibility: hidden;
+}
+
+.night-ocean-layer img {
   will-change: transform;
 }
 
-.night-sky-layer img {
-  width: 100%;
+.night-sky-track {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  width: 400%;
+  height: 100%;
+  transform: translate3d(0, 0, 0);
+  animation: night-sky-loop 120s linear infinite;
+  will-change: transform;
+}
+
+.night-sky-layer .night-sky-tile {
+  flex: 0 0 25%;
+  width: 25%;
   height: 100%;
   object-fit: cover;
-  object-position: center 18%;
-  transform: translate3d(0, 0, 0) scale(1.07);
-  animation: night-sky-drift 78s ease-in-out infinite alternate;
+  object-position: center 24%;
+}
+
+.night-sky-layer .night-sky-tile.mirrored {
+  transform: scaleX(-1);
+}
+
+.moon-layer {
+  position: absolute;
+  z-index: 1;
+  left: 22%;
+  top: 7%;
+  width: clamp(42px, 7.8%, 94px);
+  aspect-ratio: 1;
+  pointer-events: none;
+  isolation: isolate;
+}
+
+.moon-layer::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -95%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(228, 240, 247, 0.3) 0 9%,
+    rgba(175, 205, 223, 0.14) 28%,
+    rgba(116, 155, 181, 0.06) 47%,
+    transparent 70%
+  );
+}
+
+.moon-layer img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0.86;
+  filter: saturate(0.68) brightness(0.94) contrast(0.94);
+  mix-blend-mode: screen;
+  user-select: none;
+  pointer-events: none;
 }
 
 .night-ocean-layer {
@@ -1579,6 +1634,7 @@ button:disabled {
 }
 
 .boat-visual.scene-storm .night-sky-layer,
+.boat-visual.scene-storm .moon-layer,
 .boat-visual.scene-storm .night-ocean-layer {
   filter: brightness(0.68) contrast(1.18) saturate(0.78);
 }
@@ -1641,6 +1697,7 @@ button:disabled {
 }
 
 .boat-visual.scene-rescued .night-sky-layer,
+.boat-visual.scene-rescued .moon-layer,
 .boat-visual.scene-rescued .night-ocean-layer {
   filter: brightness(1.18) saturate(0.88);
 }
@@ -1700,13 +1757,13 @@ button:disabled {
   z-index: 10;
 }
 
-@keyframes night-sky-drift {
+@keyframes night-sky-loop {
   from {
-    transform: translate3d(-1.6%, 0.5%, 0) scale(1.07);
+    transform: translate3d(0, 0, 0);
   }
 
   to {
-    transform: translate3d(1.6%, -0.7%, 0) scale(1.085);
+    transform: translate3d(-50%, 0, 0);
   }
 }
 
@@ -3948,7 +4005,7 @@ button:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .night-sky-layer img,
+  .night-sky-track,
   .ocean-far img,
   .ocean-near img,
   .boat-stage {

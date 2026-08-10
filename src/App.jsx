@@ -2387,11 +2387,47 @@ function LifeboatVisual({ game, speechBubbles, t }) {
       }}
     >
       <div className="night-sky-layer" aria-hidden="true">
+        <div className="night-sky-track">
+          <img
+            className="night-sky-tile"
+            src="/background/night_sky_clouds_loop.webp"
+            alt=""
+            width="1280"
+            height="640"
+            draggable="false"
+          />
+          <img
+            className="night-sky-tile mirrored"
+            src="/background/night_sky_clouds_loop.webp"
+            alt=""
+            width="1280"
+            height="640"
+            draggable="false"
+          />
+          <img
+            className="night-sky-tile"
+            src="/background/night_sky_clouds_loop.webp"
+            alt=""
+            width="1280"
+            height="640"
+            draggable="false"
+          />
+          <img
+            className="night-sky-tile mirrored"
+            src="/background/night_sky_clouds_loop.webp"
+            alt=""
+            width="1280"
+            height="640"
+            draggable="false"
+          />
+        </div>
+      </div>
+      <div className="moon-layer" aria-hidden="true">
         <img
-          src="/background/night_sky_panorama.webp"
+          src="/background/moon_cutout.webp"
           alt=""
-          width="1280"
-          height="640"
+          width="256"
+          height="256"
           draggable="false"
         />
       </div>
