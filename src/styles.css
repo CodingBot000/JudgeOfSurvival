@@ -1095,57 +1095,168 @@ button:disabled {
   position: relative;
   flex: 1 1 auto;
   min-height: 132px;
+  isolation: isolate;
+  container-type: size;
+  contain: layout paint;
   border: 1px solid rgba(230, 219, 190, 0.18);
   border-radius: 8px;
   overflow: hidden;
-  background-color: #071011;
-  background-image:
-    linear-gradient(180deg, rgba(4, 6, 7, 0.12), rgba(4, 6, 7, 0.62)),
-    url("/background/sea_only_cutout.png");
-  background-size: 145% 145%;
-  background-position: center;
+  background: #050b10;
 }
 
 .boat-visual::after {
   content: "";
   position: absolute;
   inset: 0;
+  z-index: 20;
   pointer-events: none;
+  background: linear-gradient(180deg, transparent 42%, rgba(1, 5, 8, 0.18) 100%);
   box-shadow:
-    inset 0 0 42px rgba(0, 0, 0, 0.76),
+    inset 0 0 38px rgba(0, 0, 0, 0.68),
     inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
+.night-sky-layer,
+.night-ocean-layer {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.night-sky-layer {
+  z-index: 0;
+  inset: -6% -6% 43% -6%;
+  background: #071019;
+}
+
+.night-sky-layer img,
+.night-ocean-layer img {
+  display: block;
+  max-width: none;
+  user-select: none;
+  pointer-events: none;
+  backface-visibility: hidden;
+  will-change: transform;
+}
+
+.night-sky-layer img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+  transform: translate3d(0, 0, 0) scale(1.07);
+  animation: night-sky-drift 78s ease-in-out infinite alternate;
+}
+
+.night-ocean-layer {
+  left: -4%;
+  right: -4%;
+}
+
+.ocean-far {
+  z-index: 1;
+  top: 37%;
+  bottom: -14%;
+}
+
+.ocean-far img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  transform-origin: 50% 0;
+  transform: translate3d(0, 0, 0) scale(1.035);
+  animation: ocean-far-swell 13s ease-in-out infinite alternate;
+}
+
+.ocean-near {
+  z-index: 2;
+  top: 53%;
+  bottom: -22%;
+  opacity: 0.27;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 54%, #000 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 54%, #000 100%);
+}
+
+.ocean-near img {
+  position: absolute;
+  left: -5%;
+  bottom: -24%;
+  width: 110%;
+  height: 190%;
+  object-fit: cover;
+  object-position: center bottom;
+  transform-origin: 50% 100%;
+  transform: translate3d(0, 0, 0) scale(1.06);
+  animation: ocean-near-swell 7s ease-in-out infinite alternate;
+}
+
+.horizon-haze {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  top: 38%;
+  height: 13%;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgba(169, 194, 211, 0.13) 44%,
+    rgba(5, 13, 19, 0.2) 52%,
+    transparent
+  );
 }
 
 .sea-glow {
   position: absolute;
-  inset: 0;
+  z-index: 3;
+  inset: 36% 0 0;
   background:
-    radial-gradient(circle at 42% 34%, rgba(241, 195, 108, 0.11), transparent 24%),
-    radial-gradient(circle at 76% 58%, rgba(76, 210, 215, 0.12), transparent 22%);
+    radial-gradient(ellipse at 29% 8%, rgba(211, 226, 232, 0.14), transparent 31%),
+    radial-gradient(ellipse at 76% 67%, rgba(76, 210, 215, 0.08), transparent 28%);
   mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.boat-stage {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: -24px;
+  width: 82%;
+  aspect-ratio: 1152 / 428;
+  transform: translate3d(-50%, 0, 0);
+  transform-origin: 50% 68%;
+  animation: lifeboat-bob 5.8s ease-in-out infinite;
+  backface-visibility: hidden;
+  will-change: transform;
 }
 
 .boat-asset {
   position: absolute;
-  left: 51%;
-  top: 55%;
-  width: 76%;
-  min-width: 250px;
-  transform: translate(-50%, -50%);
+  z-index: 1;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   filter:
-    drop-shadow(0 18px 24px rgba(0, 0, 0, 0.72))
-    saturate(0.82)
-    contrast(1.05);
+    drop-shadow(0 10px 16px rgba(0, 0, 0, 0.72))
+    saturate(0.86)
+    contrast(1.06);
   user-select: none;
   pointer-events: none;
 }
 
 .boat-person {
-  --body-height: clamp(51px, min(9.6vw, 18.4dvh), 83px);
+  --base-body-height: 58px;
+  --body-height: calc(var(--base-body-height) * var(--character-scale, 1));
   --portrait-size: clamp(18px, calc(var(--body-height) * 0.29), 30px);
   position: absolute;
-  z-index: 2;
-  transform: translate(-50%, calc(-56% - 20px));
+  z-index: var(--character-depth, 3);
+  transform: translate(-50%, -82%);
+  transform-origin: 50% 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1154,7 +1265,48 @@ button:disabled {
 }
 
 .boat-person.speaking {
-  z-index: 6;
+  z-index: 10;
+}
+
+@keyframes night-sky-drift {
+  from {
+    transform: translate3d(-1.6%, 0.5%, 0) scale(1.07);
+  }
+
+  to {
+    transform: translate3d(1.6%, -0.7%, 0) scale(1.085);
+  }
+}
+
+@keyframes ocean-far-swell {
+  from {
+    transform: translate3d(-0.7%, 0.4%, 0) scale(1.035);
+  }
+
+  to {
+    transform: translate3d(0.7%, -0.9%, 0) scale(1.055);
+  }
+}
+
+@keyframes ocean-near-swell {
+  from {
+    transform: translate3d(1.1%, 1.1%, 0) scale(1.06);
+  }
+
+  to {
+    transform: translate3d(-1.1%, -1.7%, 0) scale(1.085);
+  }
+}
+
+@keyframes lifeboat-bob {
+  0%,
+  100% {
+    transform: translate3d(-50%, 0, 0) rotate(-0.3deg);
+  }
+
+  50% {
+    transform: translate3d(-50%, -1.5px, 0) rotate(0.3deg);
+  }
 }
 
 .boat-character-figure {
@@ -2262,7 +2414,7 @@ button:disabled {
   }
 
   .boat-person {
-    --body-height: clamp(45px, min(9.6vw, 18.4dvh), 70px);
+    --base-body-height: 58px;
   }
 
   .speech-bubble {
@@ -2465,7 +2617,7 @@ button:disabled {
   }
 
   .boat-person {
-    --body-height: clamp(43px, min(12.8vw, 15.2dvh), 67px);
+    --base-body-height: 58px;
   }
 
   .current-focus {
@@ -2596,5 +2748,14 @@ button:disabled {
 
   .primary-action {
     min-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .night-sky-layer img,
+  .ocean-far img,
+  .ocean-near img,
+  .boat-stage {
+    animation: none;
   }
 }

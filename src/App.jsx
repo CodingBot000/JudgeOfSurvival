@@ -124,12 +124,12 @@ const CHARACTER_BODY_PATHS = {
 };
 
 const SCENE_POSITIONS = {
-  chairman: { left: 30, top: 65 },
-  nurse: { left: 47, top: 65 },
-  soldier: { left: 64, top: 65 },
-  influencer: { left: 38, top: 71 },
-  elder: { left: 55, top: 70 },
-  stowaway: { left: 72, top: 71 },
+  chairman: { left: 24, top: 42, scale: 0.78, depth: 3 },
+  nurse: { left: 43, top: 39, scale: 0.8, depth: 3 },
+  soldier: { left: 63, top: 42, scale: 0.78, depth: 3 },
+  influencer: { left: 34, top: 58, scale: 0.94, depth: 4 },
+  elder: { left: 53, top: 55, scale: 0.96, depth: 4 },
+  stowaway: { left: 71, top: 58, scale: 0.92, depth: 4 },
 };
 
 const CHARACTER_BADGES = {
@@ -1607,46 +1607,88 @@ function LifeboatVisual({ game, speechBubbles, t }) {
 
   return (
     <div className="boat-visual" role="img" aria-label={t("web.panel.lifeboat")}>
+      <div className="night-sky-layer" aria-hidden="true">
+        <img
+          src="/background/night_sky_panorama.webp"
+          alt=""
+          width="1280"
+          height="640"
+          draggable="false"
+        />
+      </div>
+      <div className="night-ocean-layer ocean-far" aria-hidden="true">
+        <img
+          src="/background/night_ocean_horizon.webp"
+          alt=""
+          width="1280"
+          height="640"
+          draggable="false"
+        />
+      </div>
+      <div className="night-ocean-layer ocean-near" aria-hidden="true">
+        <img
+          src="/background/night_ocean_horizon.webp"
+          alt=""
+          width="1280"
+          height="640"
+          draggable="false"
+        />
+      </div>
+      <div className="horizon-haze" aria-hidden="true" />
       <div className="sea-glow" aria-hidden="true" />
-      <img
-        className="boat-asset"
-        src="/background/boat_cutout.png"
-        alt=""
-        aria-hidden="true"
-        draggable="false"
-      />
-      {game.characters.map((character) => {
-        const position = SCENE_POSITIONS[character.id] || { left: 50, top: 50 };
-        const speechBubble = bubblesByCharacter.get(character.id);
-        return (
-          <div
-            key={character.id}
-            className={cx(
-              "boat-person",
-              speechBubble && "speaking",
-              !character.alive && "dead",
-            )}
-            style={{ left: `${position.left}%`, top: `${position.top}%` }}
-          >
-            <SpeechBubbleLayer bubble={speechBubble} />
-            <div className="boat-character-figure" aria-hidden="true">
-              <img
-                className="boat-character-portrait"
-                src={portraitPath(character)}
-                alt=""
-                draggable="false"
-              />
-              <img
-                className="boat-character-body"
-                src={characterBodyPath(character)}
-                alt=""
-                draggable="false"
-              />
+      <div className="boat-stage">
+        <img
+          className="boat-asset"
+          src="/background/lifeboat_low_angle.webp"
+          alt=""
+          width="1152"
+          height="428"
+          aria-hidden="true"
+          draggable="false"
+        />
+        {game.characters.map((character) => {
+          const position = SCENE_POSITIONS[character.id] || {
+            left: 50,
+            top: 50,
+            scale: 1,
+            depth: 4,
+          };
+          const speechBubble = bubblesByCharacter.get(character.id);
+          return (
+            <div
+              key={character.id}
+              className={cx(
+                "boat-person",
+                speechBubble && "speaking",
+                !character.alive && "dead",
+              )}
+              style={{
+                left: `${position.left}%`,
+                top: `${position.top}%`,
+                "--character-scale": position.scale,
+                "--character-depth": position.depth,
+              }}
+            >
+              <SpeechBubbleLayer bubble={speechBubble} />
+              <div className="boat-character-figure" aria-hidden="true">
+                <img
+                  className="boat-character-portrait"
+                  src={portraitPath(character)}
+                  alt=""
+                  draggable="false"
+                />
+                <img
+                  className="boat-character-body"
+                  src={characterBodyPath(character)}
+                  alt=""
+                  draggable="false"
+                />
+              </div>
+              <span>{characterName(game, character)}</span>
             </div>
-            <span>{characterName(game, character)}</span>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }
