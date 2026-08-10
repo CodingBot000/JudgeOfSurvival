@@ -3,6 +3,10 @@ import {
   characterDepartureClass,
   deriveLifeboatScenePresentation,
 } from "../src/ui/scene-presentation.js";
+import {
+  BOAT_MOTION_DURATION_SECONDS,
+  createBoatMotionProfile,
+} from "../src/ui/scene-motion.js";
 
 const crisis = deriveLifeboatScenePresentation({
   boat: {
@@ -34,5 +38,23 @@ const sacrificeAfterDeathLog = deriveLifeboatScenePresentation({
 });
 assert(sacrificeAfterDeathLog.classNames.includes("scene-sacrifice"));
 assert.equal(sacrificeAfterDeathLog.labelKey, "scene.state.sacrifice");
+
+const motionProfile = createBoatMotionProfile(927413);
+assert.deepEqual(motionProfile, createBoatMotionProfile(927413));
+assert.notDeepEqual(motionProfile, createBoatMotionProfile(927414));
+assert.equal(motionProfile.multipliers.length, 3);
+assert.equal(Math.min(...motionProfile.multipliers), 1);
+assert.equal(Math.max(...motionProfile.multipliers), 2);
+assert.equal(
+  motionProfile.style["--boat-motion-duration"],
+  `${BOAT_MOTION_DURATION_SECONDS}s`,
+);
+motionProfile.multipliers.forEach((multiplier, index) => {
+  const phase = index + 1;
+  assert(multiplier >= 1 && multiplier <= 2);
+  assert(Math.abs(parseFloat(motionProfile.style[`--boat-rock-left-${phase}`])) <= 0.6);
+  assert(Math.abs(parseFloat(motionProfile.style[`--boat-rock-right-${phase}`])) <= 0.6);
+  assert(Math.abs(parseFloat(motionProfile.style[`--boat-bob-rise-${phase}`])) <= 3);
+});
 
 console.log("Scene presentation smoke test passed.");

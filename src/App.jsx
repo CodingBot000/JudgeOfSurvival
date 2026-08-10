@@ -67,6 +67,7 @@ import { buildTrialResultSummary } from "./scenarios/lifeboat-of-greed/result-su
 import { IntroStoryScreen } from "./ui/intro-story/IntroStoryScreen.jsx";
 import { ObjectiveSelectionScreen } from "./ui/objective/ObjectiveSelectionScreen.jsx";
 import { resolvePauseLockTransition } from "./ui/pause-locks.js";
+import { createBoatMotionProfile } from "./ui/scene-motion.js";
 import {
   characterDepartureClass,
   deriveLifeboatScenePresentation,
@@ -2372,6 +2373,9 @@ function LifeboatVisual({ game, speechBubbles, t }) {
   const bubblesByCharacter = mapSpeechBubblesByCharacter(speechBubbles);
   const presentation = deriveLifeboatScenePresentation(game);
   const sceneLabel = presentation.labelKey ? t(presentation.labelKey) : "";
+  const [boatMotionProfile] = useState(() =>
+    createBoatMotionProfile(game.rngSeed),
+  );
 
   return (
     <div
@@ -2454,7 +2458,7 @@ function LifeboatVisual({ game, speechBubbles, t }) {
       <div className="scene-rescue-beacon" aria-hidden="true" />
       <div className="scene-lightning" aria-hidden="true" />
       <div className="scene-impact-vignette" aria-hidden="true" />
-      <div className="boat-stage">
+      <div className="boat-stage" style={boatMotionProfile.style}>
         <img
           className="boat-asset"
           src="/background/lifeboat_low_angle.webp"

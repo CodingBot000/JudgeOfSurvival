@@ -1446,7 +1446,7 @@ button:disabled {
   width: 400%;
   height: 100%;
   transform: translate3d(0, 0, 0);
-  animation: night-sky-loop 120s linear infinite;
+  animation: night-sky-loop 240s linear infinite;
   will-change: transform;
 }
 
@@ -1717,7 +1717,7 @@ button:disabled {
   aspect-ratio: 1152 / 428;
   transform: translate3d(-50%, 0, 0);
   transform-origin: 50% 68%;
-  animation: lifeboat-bob 5.8s ease-in-out infinite;
+  animation: lifeboat-bob var(--boat-motion-duration, 17.4s) ease-in-out infinite;
   backface-visibility: hidden;
   will-change: transform;
 }
@@ -1790,11 +1790,33 @@ button:disabled {
 @keyframes lifeboat-bob {
   0%,
   100% {
-    transform: translate3d(-50%, 0, 0) rotate(-0.3deg);
+    transform: translate3d(-50%, 0, 0)
+      rotate(var(--boat-rock-left-1, -0.3deg));
+  }
+
+  16.667% {
+    transform: translate3d(-50%, var(--boat-bob-rise-1, -1.5px), 0)
+      rotate(var(--boat-rock-right-1, 0.3deg));
+  }
+
+  33.333% {
+    transform: translate3d(-50%, 0, 0)
+      rotate(var(--boat-rock-left-2, -0.3deg));
   }
 
   50% {
-    transform: translate3d(-50%, -1.5px, 0) rotate(0.3deg);
+    transform: translate3d(-50%, var(--boat-bob-rise-2, -1.5px), 0)
+      rotate(var(--boat-rock-right-2, 0.3deg));
+  }
+
+  66.667% {
+    transform: translate3d(-50%, 0, 0)
+      rotate(var(--boat-rock-left-3, -0.3deg));
+  }
+
+  83.333% {
+    transform: translate3d(-50%, var(--boat-bob-rise-3, -1.5px), 0)
+      rotate(var(--boat-rock-right-3, 0.3deg));
   }
 }
 
