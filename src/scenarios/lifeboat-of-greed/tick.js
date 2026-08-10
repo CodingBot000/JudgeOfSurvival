@@ -1,14 +1,14 @@
 const DEFAULT_SIMULATION_STATE = {
   mode: "realtime",
   elapsedSeconds: 0,
-  runDurationSeconds: 1500,
+  runDurationSeconds: 600,
   timeScale: 1,
   isPaused: false,
   tickRemainderSeconds: 0,
   blockIndex: 0,
-  blockDurationSeconds: 60,
-  nextEventAtSeconds: 120,
-  nextCardDrawAtSeconds: 90,
+  blockDurationSeconds: 30,
+  nextEventAtSeconds: 60,
+  nextCardDrawAtSeconds: 45,
   lastAutoSaveAtSeconds: 0,
 };
 

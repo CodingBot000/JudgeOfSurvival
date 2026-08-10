@@ -52,7 +52,13 @@ const CHAPTERS = [
   },
 ];
 
-export function MainMenuScreen({ onPlayChapter }) {
+export function MainMenuScreen({
+  hasSavedGame,
+  hasLegacySavedGame,
+  t,
+  onContinue,
+  onPlayChapter,
+}) {
   const dragScroll = useHorizontalDragScroll();
 
   return (
@@ -65,7 +71,22 @@ export function MainMenuScreen({ onPlayChapter }) {
         draggable="false"
       />
       <section className="main-menu-content" aria-labelledby="main-menu-title">
-        <h1 id="main-menu-title">CHAPTER SELECT</h1>
+        <header className="main-menu-header">
+          <h1 id="main-menu-title">CHAPTER SELECT</h1>
+          {hasLegacySavedGame && (
+            <p className="main-menu-legacy-notice" role="status">
+              {t("menu.legacy_save")}
+            </p>
+          )}
+          <button
+            id="continue-save-btn"
+            type="button"
+            disabled={!hasSavedGame}
+            onClick={onContinue}
+          >
+            {hasSavedGame ? t("menu.continue") : t("menu.no_save")}
+          </button>
+        </header>
         <div
           className="chapter-scroll drag-scroll-x"
           ref={dragScroll.ref}
@@ -83,7 +104,7 @@ export function MainMenuScreen({ onPlayChapter }) {
                 key={chapter.id}
                 onClick={() => onPlayChapter(chapter.id)}
               >
-                <ChapterTileContent chapter={chapter} />
+                <ChapterTileContent chapter={chapter} t={t} />
               </button>
             ) : (
               <article
@@ -91,7 +112,7 @@ export function MainMenuScreen({ onPlayChapter }) {
                 key={chapter.id}
                 aria-disabled="true"
               >
-                <ChapterTileContent chapter={chapter} />
+                <ChapterTileContent chapter={chapter} t={t} />
               </article>
             ),
           )}
@@ -101,7 +122,7 @@ export function MainMenuScreen({ onPlayChapter }) {
   );
 }
 
-function ChapterTileContent({ chapter }) {
+function ChapterTileContent({ chapter, t }) {
   return (
     <>
       <img
@@ -112,7 +133,9 @@ function ChapterTileContent({ chapter }) {
         draggable="false"
       />
       <span className="chapter-number">CHAPTER {chapter.id}</span>
-      <span className="chapter-action">{chapter.unlocked ? "PLAY" : "UNLOCK"}</span>
+      <span className="chapter-action">
+        {chapter.unlocked ? t("menu.play") : t("menu.coming_soon")}
+      </span>
       <span className="chapter-name-ko">{chapter.ko}</span>
       <span className="chapter-name-en">{chapter.en}</span>
     </>

@@ -3,15 +3,20 @@ import { weightedRandomMut } from "./rng.js";
 export function runWeightedEventMut(state, eventDefinitions, context) {
   const phase = context.phaseForTurn(state);
   const eligible = eventDefinitions.flatMap((event) => {
-    if (context.isOnCooldown(state, event.id) || !event.canRun(state)) {
+    const phaseAllowed =
+      !event.phases?.length || event.phases.includes(phase);
+    if (
+      !phaseAllowed ||
+      context.isOnCooldown(state, event.id) ||
+      !event.canRun(state)
+    ) {
       return [];
     }
 
     const recentPenalty = context.recentEventCount(state, event.id, 5) * 8;
-    const phaseBonus = event.phases?.includes(phase) ? 4 : 0;
     const weight = Math.max(
       1,
-      event.baseWeight + phaseBonus + event.weight(state) - recentPenalty,
+      event.baseWeight + event.weight(state) - recentPenalty,
     );
     return [{ event, weight }];
   });

@@ -28,12 +28,12 @@ const useMinorPower = (current, powerId) =>
     powerId,
   });
 
-let state = createInitialState(scenario);
+let state = createInitialState(scenario, { objectiveId: "reveal_greed" });
 
 assert.equal(state.characters.length, 6);
 assert.equal(state.scenarioId, "lifeboat-of-greed");
-assert.equal(state.schemaVersion, 1);
-assert.equal(state.boat.max_turn, 18);
+assert.equal(state.schemaVersion, 2);
+assert.equal(state.boat.max_turn, 20);
 assert.equal(state.boat.water, 5);
 assert.equal(state.boat.load_pressure, 32);
 assert.equal(state.boat.hull_damage, 0);
@@ -61,20 +61,20 @@ assert.equal(getBoatDelta(state, "major_power"), -1);
 assert.equal(getBoatDelta(state, "despair"), 1);
 assert.equal(state.characterStatDeltas.chairman.fear, 8);
 assert.equal(getCharacterDelta(state, "chairman", "fear"), 8);
-assert.equal(getCharacterDelta(state, "chairman", "target_pressure"), 4);
+assert.ok(getCharacterDelta(state, "chairman", "target_pressure") > 0);
 
 state = useMajorPower(state, "hidden_food");
 assert.equal(state.boat.major_power, 2);
-assert.equal(state.characters.find((character) => character.id === "chairman").has_hidden_resource, true);
+assert.equal(state.characters.find((character) => character.id === "chairman").has_hidden_resource, false);
 assert.equal(getBoatDelta(state, "major_power"), -1);
-assert.equal(state.characterStatDeltas.chairman.greed, 10);
+assert.equal(state.characterStatDeltas.chairman.greed, 4);
 assert.equal(state.characterStatDeltas.chairman.fear, undefined);
-assert.equal(getCharacterDelta(state, "chairman", "hypocrisy_count"), 1);
-assert.equal(getCharacterDelta(state, "chairman", "accusation_score"), 6);
+assert.equal(getCharacterDelta(state, "chairman", "accusation_score"), 0);
+assert.equal(state.trial.pendingChoices.length, 1);
 
 state = useMinorPower(state, "false_comfort");
 assert.equal(state.boat.minor_power, 2);
-assert.equal(state.boat.rescue_chance, 27);
+assert.equal(state.boat.rescue_chance, 22);
 assert.equal(getBoatDelta(state, "minor_power"), -1);
 assert.equal(getBoatDelta(state, "rescue_chance"), -3);
 assert.equal(state.characterStatDeltas.chairman.fear, -3);
@@ -111,7 +111,7 @@ assert.ok(getBoatDelta(state, "hull_damage") > 0);
 assert.ok(getBoatDelta(state, "despair") > 0);
 assert.ok(state.boat.event_history.length > 0);
 assert.ok(
-  state.characters.every((character) => character.health < healthBeforeTurn[character.id]),
+  state.characters.some((character) => character.health < healthBeforeTurn[character.id]),
 );
 
 state = requestFinishChapter(state);

@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { storyAdvanceDelayMs } from "./story-timing.js";
 
 export function IntroStoryScreen({
   entry,
@@ -15,6 +16,16 @@ export function IntroStoryScreen({
   const lines = Array.isArray(entry.lines)
     ? entry.lines
     : [{ id: entry.id, text: entry.line }];
+  const [canAdvance, setCanAdvance] = useState(false);
+
+  useEffect(() => {
+    setCanAdvance(false);
+    const timeoutId = window.setTimeout(
+      () => setCanAdvance(true),
+      storyAdvanceDelayMs(lines.length),
+    );
+    return () => window.clearTimeout(timeoutId);
+  }, [entry.id, lines.length]);
 
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -28,6 +39,7 @@ export function IntroStoryScreen({
       }
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
+        if (!canAdvance) return;
         if (isLast) {
           onPlay();
         } else {
@@ -38,7 +50,7 @@ export function IntroStoryScreen({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isFirst, isLast, onNext, onPlay, onPrev, onSkip]);
+  }, [canAdvance, isFirst, isLast, onNext, onPlay, onPrev, onSkip]);
 
   return (
     <main
@@ -104,9 +116,10 @@ export function IntroStoryScreen({
       <button
         type="button"
         className="intro-story-next"
+        disabled={!canAdvance}
         onClick={isLast ? onPlay : onNext}
       >
-        {isLast ? "시험을 시작한다" : "NEXT"}
+        {!canAdvance ? "…" : isLast ? "시험을 시작한다" : "NEXT"}
       </button>
     </main>
   );

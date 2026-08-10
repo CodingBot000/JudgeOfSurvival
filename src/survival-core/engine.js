@@ -48,7 +48,26 @@ export function applyCommand(state, scenario, command) {
 
   if (type === COMMAND_TYPES.PLAY_CARD) {
     return stampScenarioMetadata(
-      scenario.rules.playCard(state, command.cardId, command.targetId || null),
+      scenario.rules.playCard(
+        state,
+        command.cardId,
+        command.targetId || null,
+        { ignorePause: Boolean(command.ignorePause) },
+      ),
+      scenario,
+    );
+  }
+
+  if (type === COMMAND_TYPES.DISCARD_CARD) {
+    return stampScenarioMetadata(
+      scenario.rules.discardCard(state, command.cardId),
+      scenario,
+    );
+  }
+
+  if (type === COMMAND_TYPES.SELECT_OBJECTIVE) {
+    return stampScenarioMetadata(
+      scenario.rules.selectObjective(state, command.objectiveId),
       scenario,
     );
   }

@@ -27,6 +27,26 @@ export const storylets = [
     "power.storm.1",
     "power.storm.2",
   ]),
+  storylet("response.hidden_food_hidden", "hidden_food_hidden", "tempt", [
+    "response.hidden_food_hidden.1",
+    "response.hidden_food_hidden.2",
+  ]),
+  storylet("response.hidden_food_shared", "hidden_food_shared", "share", [
+    "response.hidden_food_shared.1",
+    "response.hidden_food_shared.2",
+  ]),
+  storylet("response.hidden_food_refused", "hidden_food_refused", "resist", [
+    "response.hidden_food_refused.1",
+    "response.hidden_food_refused.2",
+  ]),
+  storylet("response.rumor_spread", "rumor_spread", "seed_doubt", [
+    "response.rumor_spread.1",
+    "response.rumor_spread.2",
+  ]),
+  storylet("response.rumor_refuted", "rumor_refuted", "mediate", [
+    "response.rumor_refuted.1",
+    "response.rumor_refuted.2",
+  ]),
   storylet("minor.whisper_fear", "minor_whisper_fear", "fear", [
     "minor.whisper_fear.1",
     "minor.whisper_fear.2",
@@ -112,6 +132,14 @@ export const storylets = [
   storylet("event.leak_spreads", "leak_spreads", "environment_pressure", [
     "event.leak_spreads.1",
     "event.leak_spreads.2",
+  ]),
+  storylet("event.emergency_repair", "emergency_repair", "repair", [
+    "event.emergency_repair.1",
+    "event.emergency_repair.2",
+  ]),
+  storylet("event.capsize", "capsize", "collapse", [
+    "event.capsize.1",
+    "event.capsize.2",
   ]),
   storylet("event.supplies_crack_hull", "supplies_crack_hull", "environment_pressure", [
     "event.supplies_crack_hull.1",
@@ -245,4 +273,35 @@ export const storylets = [
     tags: ["judgement"],
     canUse: (context) => context.tokens?.judgementKey === "judgement.survivor",
   }),
+  ...[
+    "guardian",
+    "selfless",
+    "aggressor",
+    "conflicted",
+    "unproven",
+    "unjudged",
+  ].map((verdict) => storylet(
+    `log.judgement.${verdict}`,
+    "judgement_result",
+    "judge",
+    [
+      `log.judgement.${verdict}.1`,
+      `log.judgement.${verdict}.2`,
+    ],
+    {
+      tags: ["judgement"],
+      canUse: (context) =>
+        context.tokens?.judgementKey === `judgement.${verdict}`,
+    },
+  )),
+  {
+    id: "fallback.generic",
+    eventIds: [],
+    intents: [],
+    baseWeight: 1,
+    tags: ["fallback"],
+    voiceTags: [],
+    canUse: () => false,
+    templateIds: ["fallback.generic.1", "fallback.generic.2"],
+  },
 ];

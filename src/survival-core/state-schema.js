@@ -1,4 +1,4 @@
-export const CORE_SCHEMA_VERSION = 1;
+export const CORE_SCHEMA_VERSION = 2;
 
 export function stampScenarioMetadata(state, scenario, options = {}) {
   state.schemaVersion = CORE_SCHEMA_VERSION;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Anchor,
   Bug,
@@ -21,7 +21,10 @@ import {
   Scale,
   ScrollText,
   ShieldAlert,
+  Sparkles,
   Skull,
+  Trophy,
+  Trash2,
   Users,
   VolumeX,
   Waves,
@@ -48,14 +51,26 @@ import {
 } from "./game-adapters/scenario-registry.js";
 import {
   hasCompatibleSave,
+  hasLegacySave,
   loadSavedGame,
   saveGameToStorage,
 } from "./game-adapters/local-save.js";
+import {
+  loadTrialRecords,
+  recordTrialResult,
+} from "./game-adapters/trial-records.js";
 import { EventOverlay } from "./event-overlay/EventOverlay.jsx";
 import { buildEventOverlayEvent } from "./event-overlay/event-overlay-model.js";
 import { MainMenuScreen } from "./main-menu/MainMenuScreen.jsx";
 import { lifeboatIntroStoryKo } from "./scenarios/lifeboat-of-greed/introStory.ko.js";
+import { buildTrialResultSummary } from "./scenarios/lifeboat-of-greed/result-summary.js";
 import { IntroStoryScreen } from "./ui/intro-story/IntroStoryScreen.jsx";
+import { ObjectiveSelectionScreen } from "./ui/objective/ObjectiveSelectionScreen.jsx";
+import { resolvePauseLockTransition } from "./ui/pause-locks.js";
+import {
+  characterDepartureClass,
+  deriveLifeboatScenePresentation,
+} from "./ui/scene-presentation.js";
 import { SpeechBubbleLayer } from "./ui/speech-bubbles/SpeechBubbleLayer.jsx";
 import {
   advanceSpeechBubbles,
@@ -84,6 +99,10 @@ const POWER_ICONS = {
   rumor: MessageCircle,
   hidden_food: Package,
   storm: CloudLightning,
+  shelter_one: HeartPulse,
+  stay_exile: ShieldAlert,
+  observe_truth: Eye,
+  mend_hull: Gauge,
 };
 
 const STATUS_ICONS = {
@@ -173,8 +192,61 @@ const MUSIC_TRACKS = {
 };
 
 const MUSIC_ENABLED = true;
+const GAME_STAGE_WIDTH = 800;
+const GAME_STAGE_HEIGHT = 375;
 
 const cx = (...parts) => parts.filter(Boolean).join(" ");
+
+function createSessionSeed() {
+  if (globalThis.crypto?.getRandomValues) {
+    return globalThis.crypto.getRandomValues(new Uint32Array(1))[0] || 1;
+  }
+  return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0 || 1;
+}
+
+function FixedGameStage({ children }) {
+  const scale = useFixedStageScale();
+
+  return (
+    <div className="game-viewport">
+      <div className="game-stage" style={{ "--game-stage-scale": scale }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function useFixedStageScale() {
+  const [scale, setScale] = useState(1);
+
+  useLayoutEffect(() => {
+    const updateScale = () => {
+      const viewport = window.visualViewport;
+      const width = viewport?.width || window.innerWidth || GAME_STAGE_WIDTH;
+      const height = viewport?.height || window.innerHeight || GAME_STAGE_HEIGHT;
+      const nextScale = Math.max(
+        0.1,
+        Math.min(width / GAME_STAGE_WIDTH, height / GAME_STAGE_HEIGHT),
+      );
+      setScale((current) => (Math.abs(current - nextScale) < 0.001 ? current : nextScale));
+    };
+
+    updateScale();
+    window.addEventListener("resize", updateScale);
+    window.addEventListener("orientationchange", updateScale);
+    window.visualViewport?.addEventListener("resize", updateScale);
+    window.visualViewport?.addEventListener("scroll", updateScale);
+
+    return () => {
+      window.removeEventListener("resize", updateScale);
+      window.removeEventListener("orientationchange", updateScale);
+      window.visualViewport?.removeEventListener("resize", updateScale);
+      window.visualViewport?.removeEventListener("scroll", updateScale);
+    };
+  }, []);
+
+  return scale;
+}
 
 export default function App() {
   const scenario = DEFAULT_SCENARIO;
@@ -184,10 +256,16 @@ export default function App() {
   const [introStoryIndex, setIntroStoryIndex] = useState(0);
   const [screen, setScreen] = useState("trial");
   const [activePanel, setActivePanel] = useState(null);
+  const [pendingTargetCardId, setPendingTargetCardId] = useState(null);
   const [debugOpen, setDebugOpen] = useState(false);
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const [dismissedOverlayId, setDismissedOverlayId] = useState("");
   const [hasSavedGame, setHasSavedGame] = useState(() => hasCompatibleSave(scenario));
+  const [hasLegacySavedGame] = useState(() => hasLegacySave(scenario));
+  const [trialRecords, setTrialRecords] = useState(() => loadTrialRecords(scenario));
+  const debugAvailable =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("debug") === "1";
   const [speechBubbles, setSpeechBubbles] = useState(() => createSpeechBubbleState());
   const done = scenario.rules.isJudgementDone(game);
   const hasStarted = appScreen === "game";
@@ -199,11 +277,13 @@ export default function App() {
   const previousDone = useRef(done);
   const autoSaveElapsed = useRef(game.simulation?.elapsedSeconds || 0);
   const gameRef = useRef(game);
-  const exitConfirmWasPaused = useRef(null);
+  const pauseLocksRef = useRef(new Set());
+  const resumeAfterPauseLocks = useRef(false);
   const uiBlockersRef = useRef({
     activePanel,
     debugOpen,
     hasEventOverlay: false,
+    hasTargetSelector: false,
     done,
   });
   const t = (key, params) => translate(game, key, params);
@@ -213,19 +293,63 @@ export default function App() {
   );
   const eventOverlay =
     pendingEventOverlay?.id === dismissedOverlayId ? null : pendingEventOverlay;
+  const pauseReasons = [
+    activePanel ? `panel:${activePanel}` : null,
+    debugOpen ? "debug" : null,
+    exitConfirmOpen ? "exit-confirm" : null,
+    pendingTargetCardId ? "card-target" : null,
+    eventOverlay ? `event:${eventOverlay.id}` : null,
+  ].filter(Boolean);
+  const pauseReasonKey = pauseReasons.join("|");
 
   useEffect(() => {
     gameRef.current = game;
   }, [game]);
 
   useEffect(() => {
+    const nextLocks = new Set(pauseReasons);
+    const previousLocks = pauseLocksRef.current;
+    if (!hasStarted) {
+      pauseLocksRef.current = nextLocks;
+      resumeAfterPauseLocks.current = false;
+      return;
+    }
+    if (!done) {
+      const transition = resolvePauseLockTransition({
+        previousLockCount: previousLocks.size,
+        nextLockCount: nextLocks.size,
+        isPaused: Boolean(gameRef.current.simulation?.isPaused),
+        resumeAfterLocks: resumeAfterPauseLocks.current,
+      });
+      resumeAfterPauseLocks.current = transition.resumeAfterLocks;
+      if (transition.shouldPause) {
+        setGame((current) =>
+          applyCommand(current, scenario, {
+            type: COMMAND_TYPES.SET_PAUSED,
+            isPaused: true,
+          }),
+        );
+      } else if (transition.shouldResume) {
+        setGame((current) =>
+          applyCommand(current, scenario, {
+            type: COMMAND_TYPES.SET_PAUSED,
+            isPaused: false,
+          }),
+        );
+      }
+    }
+    pauseLocksRef.current = nextLocks;
+  }, [done, hasStarted, pauseReasonKey, scenario]);
+
+  useEffect(() => {
     uiBlockersRef.current = {
       activePanel,
       debugOpen,
       hasEventOverlay: Boolean(eventOverlay),
+      hasTargetSelector: Boolean(pendingTargetCardId),
       done,
     };
-  }, [activePanel, debugOpen, done, eventOverlay]);
+  }, [activePanel, debugOpen, done, eventOverlay, pendingTargetCardId]);
 
   useEffect(() => {
     document.title = t("ui.title.game");
@@ -237,6 +361,7 @@ export default function App() {
       setScreen("judgement");
       setActivePanel("judgement");
       saveCurrentGame(game);
+      setTrialRecords(recordTrialResult(game, scenario));
     }
     previousDone.current = done;
   }, [done]);
@@ -278,6 +403,7 @@ export default function App() {
         blockers.activePanel ||
         blockers.debugOpen ||
         blockers.hasEventOverlay ||
+        blockers.hasTargetSelector ||
         currentGame.simulation?.isPaused;
 
       setSpeechBubbles((current) => {
@@ -314,17 +440,27 @@ export default function App() {
         ? {
             id: eventOverlay.id,
             eventId: eventOverlay.eventId,
+            presentationKey: eventOverlay.presentationKey,
             title: eventOverlay.title,
             slide_count: eventOverlay.slides.length,
           }
         : null;
       snapshot.speech_bubbles = summarizeSpeechBubbles(speechBubbles, performance.now());
+      snapshot.scene_presentation = deriveLifeboatScenePresentation(state);
       snapshot.intro_screen = appScreen === "intro";
       snapshot.main_menu_screen = appScreen === "mainMenu";
       snapshot.intro_story_screen = appScreen === "introStory";
+      snapshot.objective_selection_screen = appScreen === "objective";
       snapshot.intro_story_index = introStoryIndex;
       snapshot.selected_chapter_id = selectedChapterId;
       snapshot.exit_confirm_open = exitConfirmOpen;
+      snapshot.pending_target_card_id = pendingTargetCardId;
+      snapshot.ui_pause_reasons = pauseReasonKey
+        ? pauseReasonKey.split("|")
+        : [];
+      snapshot.result_summary = state.trial?.evaluation
+        ? buildTrialResultSummary(state, scenario)
+        : null;
       snapshot.music = musicTrack
         ? {
             enabled: true,
@@ -340,7 +476,7 @@ export default function App() {
     };
     const renderText = () => renderTextFor(game);
     window.render_game_to_text = renderText;
-    window.advanceTime = (seconds = 60) => {
+    const advanceBySeconds = (seconds) => {
       const next = applyCommand(game, scenario, {
         type: COMMAND_TYPES.ADVANCE_TIME,
         deltaSeconds: seconds,
@@ -350,9 +486,14 @@ export default function App() {
       setGame(next);
       return renderTextFor(next);
     };
+    window.advanceTime = (milliseconds = 1000) =>
+      advanceBySeconds(Math.max(0, Number(milliseconds || 0)) / 1000);
+    window.advanceGameSeconds = (seconds = 60) =>
+      advanceBySeconds(Math.max(0, Number(seconds || 0)));
     return () => {
       delete window.render_game_to_text;
       delete window.advanceTime;
+      delete window.advanceGameSeconds;
     };
   }, [
     appScreen,
@@ -361,6 +502,8 @@ export default function App() {
     game,
     introStoryIndex,
     musicTrack,
+    pendingTargetCardId,
+    pauseReasonKey,
     scenario,
     screen,
     selectedChapterId,
@@ -393,8 +536,10 @@ export default function App() {
     setSpeechBubbles(createSpeechBubbleState());
     setScreen("trial");
     setActivePanel(null);
+    setPendingTargetCardId(null);
     setDismissedOverlayId("");
     autoSaveElapsed.current = saved.simulation?.elapsedSeconds || 0;
+    setAppScreen("game");
   };
 
   const openIntroStory = (chapterId) => {
@@ -403,9 +548,17 @@ export default function App() {
     setAppScreen("introStory");
   };
 
-  const startSelectedChapter = () => {
+  const openObjectiveSelection = () => {
+    setAppScreen("objective");
+  };
+
+  const beginTrial = (objectiveId) => {
+    const language = game.language;
+    const seed = createSessionSeed();
+    setGame(createInitialState(scenario, { language, objectiveId, seed }));
     setScreen("trial");
     setActivePanel(null);
+    setPendingTargetCardId(null);
     setDebugOpen(false);
     setDismissedOverlayId("");
     setSpeechBubbles(createSpeechBubbleState());
@@ -414,7 +567,7 @@ export default function App() {
 
   const nextIntroStory = () => {
     if (introStoryIndex >= lifeboatIntroStoryKo.length - 1) {
-      startSelectedChapter();
+      openObjectiveSelection();
       return;
     }
     setIntroStoryIndex((current) =>
@@ -427,33 +580,41 @@ export default function App() {
   };
 
   const openExitConfirm = () => {
-    exitConfirmWasPaused.current = Boolean(game.simulation?.isPaused);
     setExitConfirmOpen(true);
-    runCommand({ type: COMMAND_TYPES.SET_PAUSED, isPaused: true });
   };
 
   const cancelExitConfirm = () => {
-    const wasPaused = exitConfirmWasPaused.current;
-    exitConfirmWasPaused.current = null;
     setExitConfirmOpen(false);
-    if (wasPaused === false) {
-      runCommand({ type: COMMAND_TYPES.SET_PAUSED, isPaused: false });
-    }
   };
 
   const confirmExitToMainMenu = () => {
-    exitConfirmWasPaused.current = null;
     setExitConfirmOpen(false);
     setGame(createInitialState(scenario, { language: game.language }));
     setSpeechBubbles(createSpeechBubbleState());
     setScreen("trial");
     setActivePanel(null);
+    setPendingTargetCardId(null);
     setDebugOpen(false);
     setDismissedOverlayId("");
     setSelectedChapterId(null);
     setIntroStoryIndex(0);
     autoSaveElapsed.current = 0;
     setAppScreen("mainMenu");
+  };
+
+  const retryCurrentObjective = () => {
+    const objectiveId = game.trial?.objectiveId;
+    if (!objectiveId) {
+      setAppScreen("objective");
+      return;
+    }
+    beginTrial(objectiveId);
+  };
+
+  const chooseAnotherObjective = () => {
+    setActivePanel(null);
+    setScreen("trial");
+    setAppScreen("objective");
   };
 
   const cycleTimeMode = () => {
@@ -498,27 +659,54 @@ export default function App() {
     }
   };
 
+  const playOrTargetCard = (cardId) => {
+    const status = scenario.rules.getCardPlayStatus(game, cardId);
+    if (status.reason === "target_required" && status.canSelectTarget) {
+      setPendingTargetCardId(cardId);
+      return;
+    }
+    runCommand({ type: COMMAND_TYPES.PLAY_CARD, cardId });
+  };
+
+  const confirmCardTarget = (targetId) => {
+    const cardId = pendingTargetCardId;
+    if (!cardId) return;
+    setPendingTargetCardId(null);
+    runCommand({
+      type: COMMAND_TYPES.PLAY_CARD,
+      cardId,
+      targetId,
+      ignorePause: true,
+    });
+  };
+
   if (appScreen === "intro") {
     return (
-      <>
+      <FixedGameStage>
         <GameMusic track={musicTrack} />
         <IntroScreen onStart={() => setAppScreen("mainMenu")} />
-      </>
+      </FixedGameStage>
     );
   }
 
   if (appScreen === "mainMenu") {
     return (
-      <>
+      <FixedGameStage>
         <GameMusic track={musicTrack} />
-        <MainMenuScreen onPlayChapter={openIntroStory} />
-      </>
+        <MainMenuScreen
+          hasSavedGame={hasSavedGame}
+          hasLegacySavedGame={hasLegacySavedGame}
+          t={t}
+          onContinue={continueSavedGame}
+          onPlayChapter={openIntroStory}
+        />
+      </FixedGameStage>
     );
   }
 
   if (appScreen === "introStory") {
     return (
-      <>
+      <FixedGameStage>
         <GameMusic track={musicTrack} />
         <IntroStoryScreen
           entry={lifeboatIntroStoryKo[introStoryIndex]}
@@ -526,15 +714,29 @@ export default function App() {
           total={lifeboatIntroStoryKo.length}
           onNext={nextIntroStory}
           onPrev={previousIntroStory}
-          onSkip={startSelectedChapter}
-          onPlay={startSelectedChapter}
+          onSkip={openObjectiveSelection}
+          onPlay={openObjectiveSelection}
         />
-      </>
+      </FixedGameStage>
+    );
+  }
+
+  if (appScreen === "objective") {
+    return (
+      <FixedGameStage>
+        <GameMusic track={musicTrack} />
+        <ObjectiveSelectionScreen
+          objectives={scenario.objectives || []}
+          t={t}
+          onConfirm={beginTrial}
+          onBack={() => setAppScreen("introStory")}
+        />
+      </FixedGameStage>
     );
   }
 
   return (
-    <>
+    <FixedGameStage>
       <GameMusic track={musicTrack} />
       <div className={cx("app-shell", debugOpen && "debug-open")}>
         <header className="app-header">
@@ -563,7 +765,7 @@ export default function App() {
         t={t}
       />
 
-      {debugOpen && (
+      {debugAvailable && debugOpen && (
         <NarrativeDebugPanel
           game={game}
           scenario={scenario}
@@ -578,8 +780,9 @@ export default function App() {
           speechBubbles={speechBubbles}
           t={t}
           onOpenPanel={openPanel}
-          onPlayCard={(cardId) =>
-            runCommand({ type: COMMAND_TYPES.PLAY_CARD, cardId })
+          onPlayCard={playOrTargetCard}
+          onDiscardCard={(cardId) =>
+            runCommand({ type: COMMAND_TYPES.DISCARD_CARD, cardId })
           }
         />
       </main>
@@ -621,36 +824,19 @@ export default function App() {
           <Languages size={17} aria-hidden="true" />
           <span>{t("ui.status.language")}</span>
         </button>
-        <button
-          id="debug-toggle-btn"
-          type="button"
-          className={cx("utility-action", "debug-toggle", debugOpen && "active")}
-          aria-controls="narrative-debug-panel"
-          aria-expanded={debugOpen}
-          onClick={() => setDebugOpen((current) => !current)}
-        >
-          <Bug size={17} aria-hidden="true" />
-          <span>디버그</span>
-        </button>
-        <button
-          id="continue-save-btn"
-          type="button"
-          className="utility-action"
-          disabled={!hasSavedGame}
-          onClick={continueSavedGame}
-        >
-          <FolderOpen size={17} aria-hidden="true" />
-          <span>{t("web.continue")}</span>
-        </button>
-        <button
-          id="save-game-btn"
-          type="button"
-          className="utility-action"
-          onClick={() => saveCurrentGame(game)}
-        >
-          <Save size={17} aria-hidden="true" />
-          <span>{t("web.save")}</span>
-        </button>
+        {debugAvailable && (
+          <button
+            id="debug-toggle-btn"
+            type="button"
+            className={cx("utility-action", "debug-toggle", debugOpen && "active")}
+            aria-controls="narrative-debug-panel"
+            aria-expanded={debugOpen}
+            onClick={() => setDebugOpen((current) => !current)}
+          >
+            <Bug size={17} aria-hidden="true" />
+            <span>{t("web.nav.debug")}</span>
+          </button>
+        )}
         <div className="action-spacer" />
         <button id="exit-game-btn" type="button" onClick={openExitConfirm}>
           <LogOut size={18} aria-hidden="true" />
@@ -659,13 +845,14 @@ export default function App() {
         <button
           id="finish-chapter-btn"
           type="button"
-          disabled={done}
-          onClick={() => runCommand({ type: COMMAND_TYPES.FINISH_CHAPTER })}
+          disabled={!done}
+          title={t(done ? "web.finish.results" : "web.finish.reason")}
+          onClick={() => openPanel("judgement")}
         >
           <Scale size={18} aria-hidden="true" />
-          <span>{t("ui.button.finish")}</span>
+          <span>{t(done ? "web.finish.results" : "web.finish.locked")}</span>
         </button>
-        {debugOpen && (
+        {debugAvailable && debugOpen && (
           <button
             id="next-turn-btn"
             type="button"
@@ -690,7 +877,14 @@ export default function App() {
           )}
           {activePanel === "log" && <LogScreen game={game} t={t} />}
           {activePanel === "judgement" && (
-            <JudgementScreen game={game} scenario={scenario} t={t} />
+            <JudgementScreen
+              game={game}
+              scenario={scenario}
+              t={t}
+              records={trialRecords}
+              onRetry={retryCurrentObjective}
+              onChooseObjective={chooseAnotherObjective}
+            />
           )}
           {activePanel === "details" && (
             <DetailsPanel game={game} scenario={scenario} t={t} />
@@ -718,6 +912,16 @@ export default function App() {
         />
       )}
 
+      {pendingTargetCardId && (
+        <CardTargetPanel
+          game={game}
+          card={scenario.cards.byId[pendingTargetCardId]}
+          t={t}
+          onSelect={confirmCardTarget}
+          onCancel={() => setPendingTargetCardId(null)}
+        />
+      )}
+
       <EventOverlay
         event={eventOverlay}
         labels={{
@@ -727,7 +931,7 @@ export default function App() {
         onClose={closeEventOverlay}
       />
       </div>
-    </>
+    </FixedGameStage>
   );
 }
 
@@ -795,6 +999,72 @@ function OverlayPanel({ title, icon, children, onClose }) {
           </button>
         </header>
         <div className="modal-body">{children}</div>
+      </aside>
+    </div>
+  );
+}
+
+function CardTargetPanel({ game, card, t, onSelect, onCancel }) {
+  if (!card) return null;
+  const Icon = POWER_ICONS[card.sourcePowerId] || Eye;
+  return (
+    <div className="modal-backdrop card-target-backdrop" role="presentation">
+      <aside
+        className="card-target-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="card-target-title"
+      >
+        <header className="card-target-header">
+          <span className={cx("card-target-icon", card.tier)}>
+            <Icon size={18} aria-hidden="true" />
+          </span>
+          <div>
+            <span>{t("web.card.choose_target")}</span>
+            <h2 id="card-target-title">{t(card.labelKey)}</h2>
+            <p>{t(card.descriptionKey)}</p>
+          </div>
+          <button
+            type="button"
+            className="modal-close"
+            aria-label={t("web.card.cancel_target")}
+            onClick={onCancel}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </header>
+        <div className="card-target-grid">
+          {game.characters.map((character) => (
+            <button
+              id={`target-${character.id}`}
+              type="button"
+              key={character.id}
+              className={cx("card-target-choice", !character.alive && "dead")}
+              disabled={!character.alive}
+              onClick={() => onSelect(character.id)}
+            >
+              <img src={portraitPath(character)} alt="" aria-hidden="true" />
+              <span>
+                <strong>{characterName(game, character)}</strong>
+                <em>{characterRole(game, character)}</em>
+              </span>
+              <small>
+                {t("web.card.target_stats", {
+                  health: character.health,
+                  fear: character.fear,
+                  greed: character.greed,
+                  trust: character.trust,
+                })}
+              </small>
+            </button>
+          ))}
+        </div>
+        <footer className="card-target-footer">
+          <span>{t("web.card.chain_unknown")}</span>
+          <button type="button" onClick={onCancel}>
+            {t("web.card.cancel_target")}
+          </button>
+        </footer>
       </aside>
     </div>
   );
@@ -1019,7 +1289,15 @@ function StatusStrip({
   );
 }
 
-function TrialScreen({ game, scenario, speechBubbles, t, onOpenPanel, onPlayCard }) {
+function TrialScreen({
+  game,
+  scenario,
+  speechBubbles,
+  t,
+  onOpenPanel,
+  onPlayCard,
+  onDiscardCard,
+}) {
   const focusCharacter = selectFocusCharacter(game);
 
   return (
@@ -1035,6 +1313,8 @@ function TrialScreen({ game, scenario, speechBubbles, t, onOpenPanel, onPlayCard
       </section>
 
       <section className="panel scene-panel">
+        <ObjectiveHud game={game} scenario={scenario} t={t} />
+        <InterventionFeedback game={game} scenario={scenario} t={t} />
         <LifeboatVisual game={game} speechBubbles={speechBubbles} t={t} />
         <CurrentFocus game={game} scenario={scenario} character={focusCharacter} t={t} />
         <section className="recent-log-panel">
@@ -1057,8 +1337,71 @@ function TrialScreen({ game, scenario, speechBubbles, t, onOpenPanel, onPlayCard
         scenario={scenario}
         t={t}
         onPlayCard={onPlayCard}
+        onDiscardCard={onDiscardCard}
       />
     </div>
+  );
+}
+
+function ObjectiveHud({ game, scenario, t }) {
+  const objective = scenario.objectives?.find(
+    (candidate) => candidate.id === game.trial?.objectiveId,
+  );
+  if (!objective) return null;
+  const progress = scenario.rules.getObjectiveProgress(game);
+  return (
+    <section className={cx("objective-hud", objective.tone)} aria-label={t(objective.titleKey)}>
+      <Trophy size={13} aria-hidden="true" />
+      <strong>{t(objective.titleKey)}</strong>
+      <span>{t(`objective.progress.${progress.stage}`)}</span>
+      <em>
+        {t("objective.hud.integrity", {
+          value: game.trial?.trialDamage || 0,
+          limit: objective.integrityLimit,
+        })}
+      </em>
+    </section>
+  );
+}
+
+function InterventionFeedback({ game, scenario, t }) {
+  const intervention = game.trial?.interventions?.at(-1);
+  if (!intervention) return null;
+  const card = scenario.cards?.byId?.[intervention.cardId];
+  const targets = (intervention.targetIds || [])
+    .map((targetId) => game.characters.find((character) => character.id === targetId))
+    .filter(Boolean)
+    .map((character) => characterName(game, character));
+  const effects = Object.entries(intervention.directEffects || {}).filter(
+    ([, value]) => value === true || Number(value) !== 0,
+  );
+  const reactions = (game.actionEvidence || []).filter((evidence) =>
+    (evidence.interventionIds || []).includes(intervention.id),
+  );
+  return (
+    <section className="intervention-feedback" aria-live="polite">
+      <strong>
+        {t("feedback.intervention", {
+          card: card ? t(card.labelKey) : intervention.cardId,
+          target: targets.length > 0 ? targets.join(", ") : t("feedback.everyone"),
+        })}
+      </strong>
+      <span>
+        {effects
+          .map(([effectId, value]) =>
+            t(`result.effect.${effectId}`, { value: String(value) }),
+          )
+          .join(" · ") || t("feedback.no_direct_change")}
+      </span>
+      {reactions.length > 0 && (
+        <em>
+          {t("feedback.npc_response", {
+            count: reactions.length,
+            reaction: t(`evidence.kind.${reactions.at(-1).kind}`),
+          })}
+        </em>
+      )}
+    </section>
   );
 }
 
@@ -1201,7 +1544,7 @@ function MiniStat({ label, value, delta, tone }) {
   );
 }
 
-function CardHandPanel({ game, scenario, t, onPlayCard }) {
+function CardHandPanel({ game, scenario, t, onPlayCard, onDiscardCard }) {
   const hand = game.cards?.hand || [];
   const cardsById = scenario.cards?.byId || {};
   const disabled = scenario.rules.isJudgementDone(game) || game.simulation?.isPaused;
@@ -1226,25 +1569,55 @@ function CardHandPanel({ game, scenario, t, onPlayCard }) {
         {hand.map((cardId) => {
           const card = cardsById[cardId];
           const Icon = POWER_ICONS[card?.sourcePowerId] || Scale;
+          const playStatus = scenario.rules.getCardPlayStatus(game, cardId);
+          const cardActionable = playStatus.canPlay || playStatus.canSelectTarget;
+          const costLabel = card
+            ? t(card.tier === "major" ? "web.card.cost_major" : "web.card.cost_minor", {
+                cost: card.powerCost || 1,
+              })
+            : "";
           return (
-            <button
-              id={`card-${cardId}`}
-              key={cardId}
-              type="button"
-              className={cx("card-button", card?.tier)}
-              title={card ? t(card.descriptionKey) : cardId}
-              disabled={disabled || !card}
-              onClick={() => onPlayCard(cardId)}
-            >
-              <span className="card-button-header">
-                <Icon size={17} aria-hidden="true" />
-                <strong>{card ? t(card.labelKey) : cardId}</strong>
-                <em>{card?.rarity || ""}</em>
-              </span>
-              <span className="card-description">
-                {card ? t(card.descriptionKey) : ""}
-              </span>
-            </button>
+            <div className="card-slot" key={cardId}>
+              <button
+                id={`card-${cardId}`}
+                type="button"
+                className={cx("card-button", card?.tier)}
+                title={card ? t(card.descriptionKey) : cardId}
+                disabled={!cardActionable}
+                onClick={() => onPlayCard(cardId)}
+              >
+                <span className="card-button-header">
+                  <Icon size={17} aria-hidden="true" />
+                  <strong>{card ? t(card.labelKey) : cardId}</strong>
+                  <em>{card?.rarity || ""}</em>
+                </span>
+                <span className="card-description">
+                  {card ? t(card.descriptionKey) : ""}
+                </span>
+                <span className="card-economy">
+                  <b>{costLabel}</b>
+                  {card?.exhaustOnPlay && <i>{t("web.card.exhaust")}</i>}
+                  {card?.targetPolicy === "player_single" && (
+                    <i>{t("web.card.target_manual")}</i>
+                  )}
+                  {playStatus.cooldownRemaining > 0 && (
+                    <i>{t("web.card.cooldown", { seconds: playStatus.cooldownRemaining })}</i>
+                  )}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="card-discard"
+                aria-label={t("web.card.discard_named", {
+                  card_key: card?.labelKey || cardId,
+                })}
+                title={t("web.card.discard")}
+                disabled={disabled || !card}
+                onClick={() => onDiscardCard(cardId)}
+              >
+                <Trash2 size={12} aria-hidden="true" />
+              </button>
+            </div>
           );
         })}
       </div>
@@ -1280,26 +1653,378 @@ function LogScreen({ game, t }) {
   );
 }
 
-function JudgementScreen({ game, scenario, t }) {
+function JudgementScreen({
+  game,
+  scenario,
+  t,
+  records,
+  onRetry,
+  onChooseObjective,
+}) {
+  const evaluation = game.trial?.evaluation;
+  const objective = scenario.objectives?.find(
+    (candidate) => candidate.id === game.trial?.objectiveId,
+  );
+  const summary = evaluation ? buildTrialResultSummary(game, scenario) : null;
+  const objectiveRecord = records?.objectives?.[game.trial?.objectiveId] || null;
+  const isNewBest = Boolean(
+    records?.lastRun?.isNewBest &&
+      records.lastRun.objectiveId === game.trial?.objectiveId &&
+      Number(records.lastRun.seed || 0) === Number(game.rngSeed || 0),
+  );
   return (
     <section className="wide-screen judgement-screen">
       <PanelHeader icon={<Scale size={18} />} title={t("web.nav.judgement")} />
       {!scenario.rules.isJudgementDone(game) && <p className="pending-text">{t("web.judgement.pending")}</p>}
-      <div className="judgement-list">
-        {game.characters.map((character) => (
-          <div className="judgement-row" key={character.id}>
-            <div>
-              <strong>{characterName(game, character)}</strong>
-              <span>{characterRole(game, character)}</span>
-            </div>
-            <span className={cx("judgement-badge", character.alive ? "alive" : "dead")}>
-              {character.judgement ? characterJudgement(game, character) : t("judgement.unjudged")}
-            </span>
+      {summary && objective && (
+        <>
+        <section className={cx("result-summary", evaluation.success ? "success" : "failure")}>
+          <div className="result-grade">
+            <Trophy size={24} aria-hidden="true" />
+            <strong>{evaluation.grade}</strong>
           </div>
-        ))}
-      </div>
+          <div>
+            <span>{t(objective.titleKey)}</span>
+            <h3>
+              {t(
+                evaluation.success
+                  ? "objective.result.success"
+                  : "objective.result.failure",
+              )}
+            </h3>
+            <p>
+              {t("objective.result.score", {
+                score: evaluation.finalScore,
+                grade: evaluation.grade,
+              })}
+            </p>
+          </div>
+          <div className="result-breakdown">
+            <span>{t("objective.result.base", { value: evaluation.baseScore })}</span>
+            <span>{t("objective.result.bonus", { value: evaluation.bonusScore })}</span>
+            <span>{t("objective.result.damage", { value: evaluation.trialDamage })}</span>
+            <span>{t("objective.result.evidence", { count: game.actionEvidence?.length || 0 })}</span>
+          </div>
+        </section>
+
+        <div className={cx("result-record", isNewBest && "new-best")}>
+          <Trophy size={15} aria-hidden="true" />
+          <strong>
+            {isNewBest ? t("result.record.new_best") : t("result.record.best")}
+          </strong>
+          <span>
+            {objectiveRecord?.best
+              ? t("result.record.value", {
+                  score: objectiveRecord.best.score,
+                  grade: objectiveRecord.best.grade,
+                  plays: objectiveRecord.plays,
+                  successes: objectiveRecord.successes,
+                })
+              : t("result.record.first")}
+          </span>
+        </div>
+
+        <div className="result-audit-grid">
+          <section className="result-panel result-check-panel">
+            <header>
+              <h4>{t("result.section.conditions")}</h4>
+              <span>
+                {t("result.conditions.count", {
+                  passed: summary.mandatoryChecks.filter((check) => check.passed).length,
+                  total: summary.mandatoryChecks.length,
+                })}
+              </span>
+            </header>
+            <ResultCheckList
+              checks={summary.mandatoryChecks}
+              objectiveId={summary.objectiveId}
+              kind="mandatory"
+              t={t}
+            />
+            <h5>{t("result.section.bonus")}</h5>
+            <ResultCheckList
+              checks={summary.bonusChecks}
+              objectiveId={summary.objectiveId}
+              kind="bonus"
+              t={t}
+            />
+            <div className="result-metrics">
+              {Object.entries(evaluation.metrics || {}).map(([metricId, value]) => (
+                <span key={metricId}>
+                  {t(`result.metric.${metricId}`)} <strong>{formatResultNumber(value)}</strong>
+                </span>
+              ))}
+            </div>
+          </section>
+
+          <section className="result-panel result-final-state">
+            <header>
+              <h4>{t("result.section.final_state")}</h4>
+              <span>{t(`result.end_reason.${summary.finalState.endReason}`)}</span>
+            </header>
+            <div className="result-state-grid">
+              <ResultStateValue
+                label={t("result.state.survivors")}
+                value={`${summary.finalState.aliveCount}/${summary.finalState.totalCount}`}
+              />
+              <ResultStateValue
+                label={t("result.state.time")}
+                value={formatResultTime(summary.finalState.elapsedSeconds)}
+              />
+              <ResultStateValue label={t("result.state.water")} value={summary.finalState.water} />
+              <ResultStateValue label={t("result.state.food")} value={summary.finalState.food} />
+              <ResultStateValue label={t("result.state.stability")} value={summary.finalState.stability} />
+              <ResultStateValue label={t("result.state.hull")} value={summary.finalState.hullDamage} />
+              <ResultStateValue label={t("result.state.ingress")} value={`${summary.finalState.waterIngress}/10`} />
+              <ResultStateValue label={t("result.state.rescue")} value={`${summary.finalState.rescueChance}%`} />
+              <ResultStateValue label={t("result.state.crisis")}
+                value={`${summary.finalState.finalCrisisIndex} / ${summary.finalState.peakCrisisIndex}`} />
+              <ResultStateValue label={t("result.state.trust")} value={summary.finalState.averageTrust} />
+            </div>
+            <div className="result-agency-summary">
+              {Object.entries(summary.agencyCounts).map(([agency, count]) => (
+                <span key={agency}>
+                  {t(`evidence.agency.${agency}`)} {count}
+                </span>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        <section className="result-panel result-character-report">
+          <header>
+            <h4>{t("result.section.characters")}</h4>
+            <span>{t("result.characters.help")}</span>
+          </header>
+          <div className="result-character-list">
+            {summary.characters.map((row) => (
+              <ResultCharacterDetails
+                key={row.id}
+                game={game}
+                row={row}
+                summary={summary}
+                t={t}
+              />
+            ))}
+          </div>
+        </section>
+
+        <details className="result-panel result-chain-report" open>
+          <summary>
+            <strong>{t("result.section.interventions")}</strong>
+            <span>
+              {t("result.interventions.count", {
+                count: summary.interventions.length,
+                unexpected: summary.unexpectedReactionCount,
+              })}
+            </span>
+          </summary>
+          <div className="result-chain-list">
+            {summary.interventions.length === 0 && (
+              <p className="result-empty">{t("result.interventions.none")}</p>
+            )}
+            {summary.interventions.map((intervention) => (
+              <ResultIntervention
+                key={intervention.id}
+                game={game}
+                intervention={intervention}
+                t={t}
+              />
+            ))}
+          </div>
+        </details>
+
+        <details className="result-panel result-damage-report">
+          <summary>
+            <strong>{t("result.section.damage")}</strong>
+            <span>{t("objective.result.damage", { value: evaluation.trialDamage })}</span>
+          </summary>
+          <div className="result-damage-list">
+            {summary.damageLedger.length === 0 && (
+              <p className="result-empty">{t("result.damage.none")}</p>
+            )}
+            {summary.damageLedger.map((damage) => {
+              const card = scenario.cards?.byId?.[damage.cardId];
+              const character = game.characters.find(
+                (candidate) => candidate.id === damage.characterId,
+              );
+              return (
+                <div key={damage.id} className="result-damage-row">
+                  <time>{formatResultTime(damage.elapsedSeconds)}</time>
+                  <span>{t(`result.damage.${damage.reason}`)}</span>
+                  {card && <em>{t(card.labelKey)}</em>}
+                  {character && <em>{characterName(game, character)}</em>}
+                  <strong>-{damage.points}</strong>
+                </div>
+              );
+            })}
+          </div>
+        </details>
+
+        <section className="result-next-challenge">
+          <Sparkles size={17} aria-hidden="true" />
+          <div>
+            <strong>{t("result.next_challenge")}</strong>
+            <span>{t(`result.challenge.${summary.nextChallengeId}`)}</span>
+          </div>
+        </section>
+        </>
+      )}
+      {evaluation && (
+        <div className="result-actions">
+          <button type="button" className="primary-action" onClick={onRetry}>
+            <Sparkles size={15} aria-hidden="true" />
+            {t("result.retry_same")}
+          </button>
+          <button type="button" onClick={onChooseObjective}>
+            {t("result.choose_objective")}
+          </button>
+        </div>
+      )}
     </section>
   );
+}
+
+function ResultCheckList({ checks, objectiveId, kind, t }) {
+  return (
+    <ul className="result-check-list">
+      {checks.map((check) => (
+        <li className={check.passed ? "passed" : "failed"} key={`${kind}-${check.id}`}>
+          <span aria-hidden="true">{check.passed ? "✓" : "×"}</span>
+          <span>{t(`result.check.${objectiveId}.${check.id}`)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ResultStateValue({ label, value }) {
+  return (
+    <div>
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+function ResultCharacterDetails({ game, row, summary, t }) {
+  const character = row.character;
+  const evidence = row.primaryEvidence.length > 0 ? row.primaryEvidence : row.evidence;
+  const disposition = character.disposition || {};
+  const profile = row.profile || {};
+  return (
+    <details className="result-character-details">
+      <summary>
+        <div>
+          <strong>{characterName(game, character)}</strong>
+          <span>
+            {characterRole(game, character)} · {t(`fate.${row.fate}`)}
+          </span>
+        </div>
+        <span className={cx("judgement-badge", character.alive ? "alive" : "dead")}>
+          {character.judgement ? characterJudgement(game, character) : t("judgement.unjudged")}
+        </span>
+        <em>{t("result.evidence.count", { count: row.evidence.length })}</em>
+      </summary>
+      <div className="result-character-body">
+        <div className="result-hidden-profile">
+          <strong>{t("result.profile.title")}</strong>
+          <span>{t(`result.profile.${profile.profileId || "legacy"}`)}</span>
+          <span>{t("result.trait.self_interest")} {formatResultNumber(disposition.selfInterest)}</span>
+          <span>{t("result.trait.empathy")} {formatResultNumber(disposition.empathy)}</span>
+          <span>{t("result.trait.nerve")} {formatResultNumber(disposition.nerve)}</span>
+          <span>{t("result.trait.dominance")} {formatResultNumber(disposition.dominance)}</span>
+          <span>{t("result.trait.resilience")} {formatResultNumber(profile.resilience)}</span>
+          <span>{t("result.trait.adaptability")} {formatResultNumber(profile.adaptability)}</span>
+          <span>{t("result.trait.sacrifice")} {formatResultNumber(profile.sacrificeWillingness)}</span>
+        </div>
+        <div className="result-evidence-list">
+          {evidence.length === 0 && (
+            <p className="result-empty">{t("result.evidence.none")}</p>
+          )}
+          {evidence.map((item) => {
+            const linkedCards = summary.interventions.filter((intervention) =>
+              (item.interventionIds || []).includes(intervention.id),
+            );
+            return (
+              <div className="result-evidence-row" key={item.id}>
+                <time>{formatResultTime(item.elapsedSeconds)}</time>
+                <strong>{t(`evidence.kind.${item.kind}`)}</strong>
+                <span>{t(`evidence.agency.${item.agency}`)} · {t("result.evidence.severity", { value: item.severity })}</span>
+                {linkedCards.length > 0 && (
+                  <em>
+                    {t("result.evidence.after_card", {
+                      card: linkedCards
+                        .map((intervention) =>
+                          intervention.card ? t(intervention.card.labelKey) : intervention.cardId,
+                        )
+                        .join(", "),
+                    })}
+                  </em>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </details>
+  );
+}
+
+function ResultIntervention({ game, intervention, t }) {
+  const targetNames = intervention.targetIds
+    .map((targetId) => game.characters.find((character) => character.id === targetId))
+    .filter(Boolean)
+    .map((character) => characterName(game, character));
+  const unexpectedIds = new Set(
+    intervention.unexpectedReactions.map((reaction) => reaction.id),
+  );
+  return (
+    <article className="result-chain-item">
+      <header>
+        <time>{formatResultTime(intervention.elapsedSeconds)}</time>
+        <strong>
+          {intervention.card ? t(intervention.card.labelKey) : intervention.cardId}
+        </strong>
+        {targetNames.length > 0 && <span>→ {targetNames.join(", ")}</span>}
+        <em>{t("result.intervention.integrity", { value: intervention.integrityCost })}</em>
+      </header>
+      <div className="result-effect-list">
+        {intervention.directEffects.map((effect) => (
+          <span key={effect.id}>
+            {t(`result.effect.${effect.id}`, { value: String(effect.value) })}
+          </span>
+        ))}
+      </div>
+      <div className="result-reaction-list">
+        {intervention.reactions.length === 0 && (
+          <span className="muted">{t("result.intervention.no_reaction")}</span>
+        )}
+        {intervention.reactions.map((reaction) => {
+          const actor = game.characters.find(
+            (character) => character.id === reaction.actorId,
+          );
+          return (
+            <span className={unexpectedIds.has(reaction.id) ? "unexpected" : ""} key={reaction.id}>
+              {unexpectedIds.has(reaction.id) && <b>{t("result.intervention.unexpected")}</b>}
+              {actor ? characterName(game, actor) : reaction.actorId}: {t(`evidence.kind.${reaction.kind}`)}
+              <small>{t(`evidence.agency.${reaction.agency}`)}</small>
+            </span>
+          );
+        })}
+      </div>
+    </article>
+  );
+}
+
+function formatResultTime(seconds) {
+  const safeSeconds = Math.max(0, Math.round(Number(seconds || 0)));
+  return `${Math.floor(safeSeconds / 60)}:${String(safeSeconds % 60).padStart(2, "0")}`;
+}
+
+function formatResultNumber(value) {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? Math.round(numeric) : "-";
 }
 
 function DetailsPanel({ game, scenario, t }) {
@@ -1367,11 +2092,11 @@ function SettingsPanel({
         </select>
       </label>
       <div className="save-actions">
-        <button type="button" onClick={onSave}>
+        <button id="save-game-btn" type="button" onClick={onSave}>
           <Save size={16} aria-hidden="true" />
           <span>{t("web.save")}</span>
         </button>
-        <button type="button" disabled={!hasSavedGame} onClick={onLoad}>
+        <button id="load-game-btn" type="button" disabled={!hasSavedGame} onClick={onLoad}>
           <FolderOpen size={16} aria-hidden="true" />
           <span>{t("web.continue")}</span>
         </button>
@@ -1408,10 +2133,15 @@ function CharacterCard({ game, scenario, character, t }) {
 
       <div className="character-flags">
         {character.has_hidden_resource && <span>{t("web.status.hidden")}</span>}
-        <MetricChip label={t("web.count.betrayal")} value={character.betrayal_count} delta={scenario.rules.getCharacterDelta(game, character.id, "betrayal_count")} />
-        <MetricChip label={t("web.count.sacrifice")} value={character.sacrifice_count} delta={scenario.rules.getCharacterDelta(game, character.id, "sacrifice_count")} />
-        <MetricChip label={t("web.count.hypocrisy")} value={character.hypocrisy_count} delta={scenario.rules.getCharacterDelta(game, character.id, "hypocrisy_count")} />
-        <MetricChip label={t("web.count.instigation")} value={character.instigation_count} delta={scenario.rules.getCharacterDelta(game, character.id, "instigation_count")} />
+        {Number(character.protected_until_turn || 0) >= Number(game.boat.turn || 0) && (
+          <span>{t("web.status.protected")}</span>
+        )}
+        <MetricChip
+          label={t("web.evidence.count")}
+          value={(game.actionEvidence || []).filter(
+            (evidence) => evidence.actorId === character.id && evidence.observed,
+          ).length}
+        />
         <MetricChip label={t("web.social.target_label")} value={character.target_pressure || 0} delta={scenario.rules.getCharacterDelta(game, character.id, "target_pressure")} />
         <MetricChip label={t("web.social.accusation")} value={character.accusation_score || 0} delta={scenario.rules.getCharacterDelta(game, character.id, "accusation_score")} />
         <span>
@@ -1622,9 +2352,22 @@ function deathLogTargetName(game, entry) {
 
 function LifeboatVisual({ game, speechBubbles, t }) {
   const bubblesByCharacter = mapSpeechBubblesByCharacter(speechBubbles);
+  const presentation = deriveLifeboatScenePresentation(game);
+  const sceneLabel = presentation.labelKey ? t(presentation.labelKey) : "";
 
   return (
-    <div className="boat-visual" role="img" aria-label={t("web.panel.lifeboat")}>
+    <div
+      className={cx("boat-visual", ...presentation.classNames)}
+      role="img"
+      aria-label={sceneLabel
+        ? `${t("web.panel.lifeboat")} · ${sceneLabel}`
+        : t("web.panel.lifeboat")}
+      data-scene-event={presentation.latestEventId || undefined}
+      style={{
+        "--flood-level": presentation.floodLevel,
+        "--flood-height": `${8 + presentation.floodLevel * 38}%`,
+      }}
+    >
       <div className="night-sky-layer" aria-hidden="true">
         <img
           src="/background/night_sky_panorama.webp"
@@ -1654,6 +2397,9 @@ function LifeboatVisual({ game, speechBubbles, t }) {
       </div>
       <div className="horizon-haze" aria-hidden="true" />
       <div className="sea-glow" aria-hidden="true" />
+      <div className="scene-rescue-beacon" aria-hidden="true" />
+      <div className="scene-lightning" aria-hidden="true" />
+      <div className="scene-impact-vignette" aria-hidden="true" />
       <div className="boat-stage">
         <img
           className="boat-asset"
@@ -1679,6 +2425,7 @@ function LifeboatVisual({ game, speechBubbles, t }) {
                 "boat-person",
                 speechBubble && "speaking",
                 !character.alive && "dead",
+                characterDepartureClass(character),
               )}
               style={{
                 left: `${position.left}%`,
@@ -1707,6 +2454,8 @@ function LifeboatVisual({ game, speechBubbles, t }) {
           );
         })}
       </div>
+      <div className="scene-flood-water" aria-hidden="true" />
+      {sceneLabel && <span className="scene-condition-label">{sceneLabel}</span>}
     </div>
   );
 }

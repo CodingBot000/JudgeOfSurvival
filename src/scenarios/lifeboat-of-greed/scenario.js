@@ -10,13 +10,14 @@ import { en } from "./localization.en.js";
 import { ko } from "./localization.ko.js";
 import { meters } from "./meters.js";
 import { narrative } from "./narrative/index.js";
+import { TRIAL_OBJECTIVES } from "./objectives.js";
 import { phases } from "./phases.js";
 import { powers } from "./powers.js";
 import { resources } from "./resources.js";
 
 export const lifeboatOfGreedScenario = {
   id: "lifeboat-of-greed",
-  version: 1,
+  version: 2,
   titleKey: "ui.title.chapter_1",
   rules,
   createInitialState: rules.createInitialState,
@@ -31,6 +32,7 @@ export const lifeboatOfGreedScenario = {
   judgementRules,
   meters,
   narrative,
+  objectives: TRIAL_OBJECTIVES,
   localization: { ko, en },
   balanceTargets,
 };

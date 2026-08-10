@@ -15,13 +15,17 @@ export function selectDialogueLine({
   language = state?.language || "ko",
   signals = deriveDialogueSignals(state),
   recentLineIds = [],
+  preferredSetKeys = [],
   seedSalt = "",
 }) {
   if (!state || !character?.alive) {
     return null;
   }
 
-  const setKeys = getCharacterMutterSetKeys(character, state, signals);
+  const setKeys = [...new Set([
+    ...preferredSetKeys,
+    ...getCharacterMutterSetKeys(character, state, signals),
+  ])];
   const candidates = dialogueLineSets.filter(
     (line) =>
       line.characterId === character.id &&
@@ -36,12 +40,15 @@ export function selectDialogueLine({
     return null;
   }
 
-  const weighted = pool.map((line) => {
+  const freshPool = pool.filter((line) => !recentLineIds.includes(line.id));
+  const choicePool = freshPool.length > 0 ? freshPool : pool;
+  const preferred = new Set(preferredSetKeys);
+  const weighted = choicePool.map((line) => {
     const matchedSetCount = line.setKeys.filter((setKey) => setKeys.includes(setKey)).length;
-    const recentlyUsed = recentLineIds.includes(line.id);
+    const preferredMatchCount = line.setKeys.filter((setKey) => preferred.has(setKey)).length;
     return {
       value: line,
-      weight: Math.max(1, line.weight + matchedSetCount * 4) * (recentlyUsed ? 0.25 : 1),
+      weight: Math.max(1, line.weight + matchedSetCount * 4 + preferredMatchCount * 9),
     };
   });
   const seed = `${state.rngSeed}:${state.simulation?.blockIndex || 0}:${character.id}`;

@@ -1,6 +1,7 @@
 export const SPEECH_BUBBLE_DURATION_MS = 4000;
 export const SPEECH_BUBBLE_CHARACTER_COOLDOWN_MS = 3000;
-export const SPEECH_BUBBLE_MAX_ACTIVE = 3;
+export const SPEECH_BUBBLE_MAX_ACTIVE = 2;
+export const SPEECH_BUBBLE_AMBIENT_INTERVAL_MS = 9000;
 
 export function createSpeechBubbleState() {
   return {
@@ -8,6 +9,9 @@ export function createSpeechBubbleState() {
     items: [],
     lastSpokenAtByCharacter: {},
     recentLineIds: [],
+    lastReactionKey: "",
+    recentReactionKeys: [],
+    lastAmbientAtMs: 0,
   };
 }
 
@@ -33,8 +37,19 @@ export function advanceSpeechBubbles({
     : scenario.dialogueSignals?.deriveDialogueSignals?.(game);
   const dialogueSignals = signals || scenario.dialogue.deriveDialogueSignals?.(game);
   const globalSignals = dialogueSignals?.global || {};
+  const focus = deriveSpeechFocus(game);
+  const hasNewReaction = Boolean(
+    focus?.key && focus.key !== current.lastReactionKey,
+  );
 
   if (!force && globalSignals.shouldSurfaceDialogue === false) {
+    return current;
+  }
+  if (
+    !force &&
+    !hasNewReaction &&
+    nowMs - Number(current.lastAmbientAtMs || 0) < SPEECH_BUBBLE_AMBIENT_INTERVAL_MS
+  ) {
     return current;
   }
 
@@ -50,11 +65,36 @@ export function advanceSpeechBubbles({
     return current;
   }
 
-  const preferred = pickPreferredSpeaker(visibleAlive, dialogueSignals, game, nowMs, seedSalt);
+  const focusedSpeaker = focus?.speakerId
+    ? visibleAlive.find((character) => character.id === focus.speakerId)
+    : null;
+  if (
+    focusedSpeaker &&
+    (!canCharacterSpeak(focusedSpeaker, current, nowMs) ||
+      !canPlaceBubble(focusedSpeaker, current, anchors))
+  ) {
+    return current;
+  }
+  const preferred = focusedSpeaker || pickPreferredSpeaker(
+    visibleAlive,
+    dialogueSignals,
+    game,
+    nowMs,
+    seedSalt,
+    focus,
+  );
   const speaker = canCharacterSpeak(preferred, current, nowMs) &&
     canPlaceBubble(preferred, current, anchors)
     ? preferred
-    : pickAlternateSpeaker(visibleAlive, preferred?.id, current, dialogueSignals, nowMs, anchors);
+    : pickAlternateSpeaker(
+      visibleAlive,
+      preferred?.id,
+      current,
+      dialogueSignals,
+      nowMs,
+      anchors,
+      focus,
+    );
 
   if (!speaker) {
     return current;
@@ -67,6 +107,7 @@ export function advanceSpeechBubbles({
     language: game.language,
     signals: dialogueSignals,
     recentLineIds,
+    preferredSetKeys: focus?.setKeys || [],
     seedSalt: `${seedSalt}:${nowMs}:${current.items.length}`,
   });
 
@@ -82,6 +123,9 @@ export function advanceSpeechBubbles({
     anchor: normalizeAnchor(anchors[speaker.id]),
     startedAtMs: nowMs,
     expiresAtMs: nowMs + SPEECH_BUBBLE_DURATION_MS,
+    kind: hasNewReaction ? "reaction" : "ambient",
+    eventId: hasNewReaction ? focus.eventId : "",
+    reactionKey: hasNewReaction ? focus.key : "",
   };
 
   const items = [...current.items, item].slice(-SPEECH_BUBBLE_MAX_ACTIVE);
@@ -93,7 +137,12 @@ export function advanceSpeechBubbles({
       ...current.lastSpokenAtByCharacter,
       [speaker.id]: nowMs,
     },
-    recentLineIds: [selectedLine.id, ...recentLineIds.filter((id) => id !== selectedLine.id)].slice(0, 12),
+    recentLineIds: [selectedLine.id, ...recentLineIds.filter((id) => id !== selectedLine.id)].slice(0, 18),
+    lastReactionKey: hasNewReaction ? focus.key : current.lastReactionKey,
+    recentReactionKeys: hasNewReaction
+      ? [focus.key, ...(current.recentReactionKeys || []).filter((key) => key !== focus.key)].slice(0, 12)
+      : current.recentReactionKeys || [],
+    lastAmbientAtMs: nowMs,
   };
 }
 
@@ -115,20 +164,23 @@ export function summarizeSpeechBubbles(state, nowMs = 0) {
       characterId: item.characterId,
       lineId: item.lineId,
       text: item.text,
+      kind: item.kind || "ambient",
+      eventId: item.eventId || "",
       remaining_ms: nowMs ? Math.max(0, Math.round(item.expiresAtMs - nowMs)) : null,
     })),
+    last_reaction_key: current.lastReactionKey || "",
   };
 }
 
-function pickPreferredSpeaker(characters, signals, game, nowMs, seedSalt) {
+function pickPreferredSpeaker(characters, signals, game, nowMs, seedSalt, focus) {
   const weighted = characters.map((character, index) => ({
     value: character,
-    weight: speakerWeight(character, signals, index),
+    weight: speakerWeight(character, signals, index, focus),
   }));
   return scenarioWeightedPick(weighted, `${game.rngSeed}:${game.simulation?.blockIndex || 0}`, `${seedSalt}:${nowMs}`);
 }
 
-function pickAlternateSpeaker(characters, rejectedCharacterId, state, signals, nowMs, anchors) {
+function pickAlternateSpeaker(characters, rejectedCharacterId, state, signals, nowMs, anchors, focus) {
   return characters
     .filter(
       (character) =>
@@ -136,7 +188,7 @@ function pickAlternateSpeaker(characters, rejectedCharacterId, state, signals, n
         canCharacterSpeak(character, state, nowMs) &&
         canPlaceBubble(character, state, anchors),
     )
-    .sort((a, b) => speakerWeight(b, signals, 0) - speakerWeight(a, signals, 0))[0] || null;
+    .sort((a, b) => speakerWeight(b, signals, 0, focus) - speakerWeight(a, signals, 0, focus))[0] || null;
 }
 
 function canPlaceBubble(character, state, anchors) {
@@ -164,9 +216,100 @@ function canCharacterSpeak(character, state, nowMs) {
   );
 }
 
-function speakerWeight(character, signals, index) {
+function speakerWeight(character, signals, index, focus) {
   const urgency = signals?.characters?.[character.id]?.urgency || 0;
-  return 8 + urgency / 18 + (index % 3);
+  const involved = focus?.involvedIds?.includes(character.id) ? 18 : 0;
+  return 8 + urgency / 18 + (index % 3) + involved;
+}
+
+export function deriveSpeechFocus(game) {
+  if (!game) return null;
+  const candidates = [];
+  const narrativeEntry = [...(game.logs || [])]
+    .reverse()
+    .find((entry) =>
+      entry?.type === "narrative" &&
+      !["judgement_result", "silent_turn"].includes(entry.eventId),
+    );
+  if (narrativeEntry) {
+    candidates.push({
+      key: `narrative:${narrativeEntry.variantSeed || narrativeEntry.id}`,
+      eventId: narrativeEntry.eventId,
+      elapsedSeconds: entryElapsed(narrativeEntry),
+      priority: 3,
+      speakerId: livingId(game, narrativeEntry.actorId) || livingId(game, narrativeEntry.targetId),
+      involvedIds: [narrativeEntry.actorId, narrativeEntry.targetId].filter(Boolean),
+      setKeys: reactionSetKeys(narrativeEntry.eventId, narrativeEntry.tags),
+    });
+  }
+
+  const evidence = game.actionEvidence?.at(-1);
+  if (evidence) {
+    candidates.push({
+      key: `evidence:${evidence.id}`,
+      eventId: evidence.eventId,
+      elapsedSeconds: Number(evidence.elapsedSeconds || 0),
+      priority: 2,
+      speakerId: livingId(game, evidence.actorId),
+      involvedIds: [evidence.actorId, ...(evidence.targetIds || [])].filter(Boolean),
+      setKeys: reactionSetKeys(evidence.eventId, evidence.causeTags),
+    });
+  }
+
+  const intervention = game.trial?.interventions?.at(-1);
+  if (intervention) {
+    candidates.push({
+      key: `intervention:${intervention.id}`,
+      eventId: intervention.cardId,
+      elapsedSeconds: Number(intervention.elapsedSeconds || 0),
+      priority: 1,
+      speakerId: (intervention.targetIds || []).map((id) => livingId(game, id)).find(Boolean) || null,
+      involvedIds: [...(intervention.targetIds || [])],
+      setKeys: reactionSetKeys(intervention.cardId, intervention.tags),
+    });
+  }
+
+  return candidates.sort(
+    (left, right) =>
+      right.elapsedSeconds - left.elapsedSeconds || right.priority - left.priority,
+  )[0] || null;
+}
+
+function entryElapsed(entry) {
+  return Number(entry.elapsedSeconds ?? Number(entry.turn || 0) * 30);
+}
+
+function livingId(game, characterId) {
+  if (!characterId) return null;
+  return game.characters?.find(
+    (character) => character.id === characterId && character.alive,
+  )?.id || null;
+}
+
+function reactionSetKeys(eventId, tags = []) {
+  const values = new Set([eventId, ...(tags || [])]);
+  if ([...values].some((value) => ["power_storm", "boat_damage", "leak_spreads", "supplies_crack_hull", "capsize", "emergency_repair", "repair", "damage"].includes(value))) {
+    return ["boat_breaking"];
+  }
+  if ([...values].some((value) => ["rescue_signal", "signal_attempt", "hope"].includes(value))) {
+    return ["hope_rescue"];
+  }
+  if ([...values].some((value) => ["death", "voluntary_sacrifice", "sacrifice"].includes(value))) {
+    return ["moral_grief", "collapse_phase"];
+  }
+  if ([...values].some((value) => ["rumor_spread", "rumor_refuted", "exile_vote", "exile_resisted", "public_accusation", "doubt", "rumor", "exile"].includes(value))) {
+    return ["distrust_group", "hostile_relationship"];
+  }
+  if ([...values].some((value) => ["hidden_food_hidden", "hidden_food_shared", "hidden_food_refused", "card_hidden_food", "food", "temptation"].includes(value))) {
+    return ["food_low", "hidden_resource_secret"];
+  }
+  if ([...values].some((value) => ["minor_whisper_fear", "panic_outburst", "fear", "violence"].includes(value))) {
+    return ["panic_personal"];
+  }
+  if ([...values].some((value) => ["minor_nudge_greed", "greed"].includes(value))) {
+    return ["selfish_calculation"];
+  }
+  return [];
 }
 
 function normalizeAnchor(anchor) {

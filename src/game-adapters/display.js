@@ -74,16 +74,15 @@ export function renderGameToText(state, screen = "trial", scenario = getScenario
     morality: character.morality,
     influence: character.influence,
     has_hidden_resource: character.has_hidden_resource,
-    betrayal_count: character.betrayal_count,
-    sacrifice_count: character.sacrifice_count,
-    hypocrisy_count: character.hypocrisy_count,
-    instigation_count: character.instigation_count,
     alliances: character.alliances || [],
     enemies: character.enemies || [],
     accusation_score: character.accusation_score || 0,
     target_pressure: character.target_pressure || 0,
     death_reason: character.death_reason || "",
     judgement: character.judgement ? characterJudgement(state, character) : "",
+    condition: character.condition ? { ...character.condition } : null,
+    fate: character.fate || "pending",
+    verdict: character.verdict ? { ...character.verdict } : null,
   }));
 
   return JSON.stringify({
@@ -91,9 +90,23 @@ export function renderGameToText(state, screen = "trial", scenario = getScenario
       "Lifeboat visual positions use normalized x/y in the left-to-right, top-to-bottom scene viewport.",
     screen,
     language: state.language,
+    seed: state.rngSeed,
     boat: { ...state.boat },
     simulation: state.simulation ? { ...state.simulation } : null,
     cards: renderCardState(state, scenario),
+    trial: state.trial
+      ? {
+          objectiveId: state.trial.objectiveId,
+          status: state.trial.status,
+          crisisIndex: state.trial.crisisIndex,
+          peakCrisisIndex: state.trial.peakCrisisIndex,
+          trialDamage: state.trial.trialDamage,
+          evaluation: state.trial.evaluation,
+        }
+      : null,
+    observed_evidence: (state.actionEvidence || [])
+      .filter((evidence) => evidence.observed)
+      .slice(-8),
     dialogue_signals: deriveDialogueSignals(state),
     boat_deltas: state.boatStatDeltas || {},
     alive_count: scenario.rules.aliveCount(state),
@@ -137,6 +150,11 @@ function renderCardState(state, scenario) {
           ? translate(state, definition.descriptionKey)
           : "",
         targetPolicy: definition.targetPolicy || "",
+        integrityCost: definition.integrityCost || 0,
+        powerCost: definition.powerCost || 0,
+        cooldownSeconds: definition.cooldownSeconds || 0,
+        exhaustOnPlay: Boolean(definition.exhaustOnPlay),
+        playStatus: scenario.rules.getCardPlayStatus?.(state, cardId) || null,
       };
     }),
     draw_count: cards.drawPile?.length || 0,
@@ -145,6 +163,9 @@ function renderCardState(state, scenario) {
     next_draw_at_seconds: cards.nextDrawAtSeconds || 0,
     cards_played: cards.cardsPlayed || 0,
     last_played_card_id: cards.lastPlayedCardId || null,
+    cooldowns: { ...(cards.cooldowns || {}) },
+    discarded_cards: cards.discardedCards || 0,
+    overflow_discards: cards.overflowDiscardCount || 0,
   };
 }
 

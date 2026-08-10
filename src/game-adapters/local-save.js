@@ -1,7 +1,13 @@
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
+
+export const LEGACY_SAVE_VERSION = 1;
 
 export function saveKeyForScenario(scenario) {
   return `${scenario.id}:save:v${SAVE_VERSION}`;
+}
+
+export function legacySaveKeyForScenario(scenario) {
+  return `${scenario.id}:save:v${LEGACY_SAVE_VERSION}`;
 }
 
 export function createSavePayload(state, scenario) {
@@ -57,6 +63,18 @@ export function loadSavedGame(scenario, storage = globalThis.localStorage) {
 
 export function hasCompatibleSave(scenario, storage = globalThis.localStorage) {
   return Boolean(loadSavedGame(scenario, storage));
+}
+
+export function hasLegacySave(scenario, storage = globalThis.localStorage) {
+  if (!storage) return false;
+  const raw = storage.getItem(legacySaveKeyForScenario(scenario));
+  if (!raw) return false;
+  try {
+    const payload = JSON.parse(raw);
+    return payload?.saveVersion === LEGACY_SAVE_VERSION && payload.scenarioId === scenario.id;
+  } catch {
+    return false;
+  }
 }
 
 export function isCompatibleSave(payload, scenario) {

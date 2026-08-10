@@ -58,7 +58,12 @@ export function EventOverlay({ event, labels, onClose }) {
   return (
     <div
       id="event-overlay"
-      className="event-overlay"
+      className={cx(
+        "event-overlay",
+        sceneImageSrc && "has-scene-image",
+        event.presentationKey && `event-tone-${event.presentationKey}`,
+      )}
+      data-event-id={event.eventId}
       role="dialog"
       aria-modal="true"
       aria-labelledby="event-overlay-title"
@@ -70,6 +75,7 @@ export function EventOverlay({ event, labels, onClose }) {
           style={{ backgroundImage: `url("${sceneImageSrc}")` }}
         />
       )}
+      <div className="event-overlay-atmosphere" aria-hidden="true" />
       <div className="event-overlay-scrim" aria-hidden="true" />
 
       <div className="event-overlay-topbar">

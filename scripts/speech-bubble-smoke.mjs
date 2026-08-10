@@ -11,9 +11,11 @@ import {
 import {
   SPEECH_BUBBLE_CHARACTER_COOLDOWN_MS,
   SPEECH_BUBBLE_DURATION_MS,
+  SPEECH_BUBBLE_AMBIENT_INTERVAL_MS,
   SPEECH_BUBBLE_MAX_ACTIVE,
   advanceSpeechBubbles,
   createSpeechBubbleState,
+  deriveSpeechFocus,
 } from "../src/ui/speech-bubbles/speech-bubble-scheduler.js";
 
 const scenario = getScenario();
@@ -29,6 +31,80 @@ const allowedSetKeys = new Set(DIALOGUE_SET_KEYS);
 const characterIds = new Set(state.characters.map((character) => character.id));
 const koLineIds = new Set(dialogueLineIdsForLanguage("ko"));
 const enLineIds = new Set(dialogueLineIdsForLanguage("en"));
+
+const quietStart = advanceSpeechBubbles({
+  state: createSpeechBubbleState(),
+  game: state,
+  scenario,
+  nowMs: SPEECH_BUBBLE_AMBIENT_INTERVAL_MS - 1,
+  anchors,
+  visibleCharacterIds,
+});
+assert.equal(quietStart.items.length, 0, "ambient dialogue should wait for its interval");
+
+const reactionGame = structuredClone(state);
+reactionGame.simulation.elapsedSeconds = 30;
+reactionGame.logs.push({
+  type: "narrative",
+  id: "event.rumor_refuted",
+  eventId: "rumor_refuted",
+  actorId: "nurse",
+  targetId: "stowaway",
+  elapsedSeconds: 30,
+  variantSeed: 9001,
+  tags: ["rumor", "care"],
+});
+const focus = deriveSpeechFocus(reactionGame);
+assert.equal(focus.eventId, "rumor_refuted");
+assert.equal(focus.speakerId, "nurse");
+let reactive = advanceSpeechBubbles({
+  state: createSpeechBubbleState(),
+  game: reactionGame,
+  scenario,
+  nowMs: 1000,
+  anchors,
+  visibleCharacterIds,
+});
+assert.equal(reactive.items.length, 1);
+assert.equal(reactive.items[0].kind, "reaction");
+assert.equal(reactive.items[0].eventId, "rumor_refuted");
+assert.equal(reactive.items[0].characterId, "nurse");
+const firstReactionLine = reactive.items[0].lineId;
+
+reactive = advanceSpeechBubbles({
+  state: reactive,
+  game: reactionGame,
+  scenario,
+  nowMs: 1000 + SPEECH_BUBBLE_DURATION_MS + 1,
+  anchors,
+  visibleCharacterIds,
+});
+assert.equal(
+  reactive.items.filter((item) => item.kind === "reaction").length,
+  0,
+  "the same event should not create a second reaction",
+);
+
+reactionGame.simulation.elapsedSeconds = 35;
+reactionGame.logs.push({
+  type: "narrative",
+  id: "event.emergency_repair",
+  eventId: "emergency_repair",
+  actorId: "nurse",
+  elapsedSeconds: 35,
+  variantSeed: 9002,
+  tags: ["repair"],
+});
+reactive = advanceSpeechBubbles({
+  state: reactive,
+  game: reactionGame,
+  scenario,
+  nowMs: 1000 + SPEECH_BUBBLE_DURATION_MS + SPEECH_BUBBLE_CHARACTER_COOLDOWN_MS + 2,
+  anchors,
+  visibleCharacterIds,
+});
+assert.equal(reactive.items.at(-1).kind, "reaction");
+assert.notEqual(reactive.items.at(-1).lineId, firstReactionLine);
 
 for (const line of dialogueLineSets) {
   assert.ok(characterIds.has(line.characterId), `${line.id} has invalid characterId`);

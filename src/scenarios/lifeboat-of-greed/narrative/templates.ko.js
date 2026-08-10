@@ -47,6 +47,66 @@ export const templatesKo = {
       "누군가 기도하려 하지만 파도 소리가 먼저 대답합니다.",
     ],
   },
+  "response.hidden_food_hidden.1": {
+    parts: [
+      "{actorName}은 발견한 식량을 몸 뒤로 감춥니다.",
+      "유혹에 대한 대답은 나눔이 아니라 침묵이었습니다.",
+    ],
+  },
+  "response.hidden_food_hidden.2": {
+    parts: [
+      "{actorName}의 손에서 포장지가 잠깐 보였다가 사라집니다.",
+      "아직 아무도 보지 못했지만, 숨긴 몫은 기록에 남습니다.",
+    ],
+  },
+  "response.hidden_food_shared.1": {
+    parts: [
+      "{actorName}은 식량을 가운데에 내려놓고 모두의 몫으로 돌립니다.",
+      "심판자의 유혹은 뜻밖의 나눔으로 끝납니다.",
+    ],
+  },
+  "response.hidden_food_shared.2": {
+    parts: [
+      "{actorName}: 이건 혼자 먹지 않겠어. 지금은 같이 버텨야 해.",
+      "작은 꾸러미 하나가 보트 위의 시선을 잠시 누그러뜨립니다.",
+    ],
+  },
+  "response.hidden_food_refused.1": {
+    parts: [
+      "{actorName}은 식량을 자기 몫으로 만들지 않고 보급품 더미에 돌려놓습니다.",
+      "나누겠다는 약속은 없었지만, 독점도 선택하지 않았습니다.",
+    ],
+  },
+  "response.hidden_food_refused.2": {
+    parts: [
+      "{actorName}은 포장을 열지 않은 채 모두가 볼 수 있는 곳으로 밀어 둡니다.",
+      "유혹은 거절됐고, 판단은 다음 행동을 기다립니다.",
+    ],
+  },
+  "response.rumor_spread.1": {
+    parts: [
+      "{actorName}이 떠도는 의심을 {targetName}의 이름에 묶어 버립니다.",
+      "확인되지 않은 말은 사실보다 빠르게 보트 안을 돕니다.",
+    ],
+  },
+  "response.rumor_spread.2": {
+    parts: [
+      "{actorName}: 누굴 탓하려는 건 아니야. 그래도 {targetName}은 설명해야 해.",
+      "조심스러운 말투 뒤에서 소문은 고발로 변합니다.",
+    ],
+  },
+  "response.rumor_refuted.1": {
+    parts: [
+      "{actorName}이 {targetName}을 향한 소문을 끊고 사실부터 보자고 말합니다.",
+      "흩어지던 시선이 잠시 멈추고, 신뢰가 조금 돌아옵니다.",
+    ],
+  },
+  "response.rumor_refuted.2": {
+    parts: [
+      "{actorName}: 모르는 걸 죄로 만들지 마. 확인한 사람부터 말해.",
+      "대답하는 사람은 없고, 고발만 한 걸음 물러납니다.",
+    ],
+  },
 
   "minor.whisper_fear.1": {
     parts: [
@@ -263,6 +323,30 @@ export const templatesKo = {
     parts: [
       "젖은 바닥이 더 차가워집니다. 누군가 물을 퍼내지만 곧 다시 차오릅니다.",
       "물이 보트 안쪽으로 한 뼘 더 밀려듭니다.",
+    ],
+  },
+  "event.emergency_repair.1": {
+    parts: [
+      "{actorName}이 몸을 숙여 새는 틈을 막고, 차오르던 물을 밀어냅니다.",
+      "선체가 완전히 낫지는 않았지만 모두에게 다시 버틸 시간이 생깁니다.",
+    ],
+  },
+  "event.emergency_repair.2": {
+    parts: [
+      "{actorName}은 젖은 천과 부서진 판자를 틈에 밀어 넣습니다.",
+      "급한 손길 하나가 침수와 절망을 동시에 늦춥니다.",
+    ],
+  },
+  "event.capsize.1": {
+    parts: [
+      "구명보트가 마지막 균형을 잃고 옆으로 뒤집힙니다.",
+      "사람과 보급품이 한꺼번에 바다로 쏟아지며 시험이 끝납니다.",
+    ],
+  },
+  "event.capsize.2": {
+    parts: [
+      "갈라진 선체가 파도를 견디지 못합니다. 보트의 바닥이 하늘을 향합니다.",
+      "이번 판결은 사람의 투표가 아니라 바다가 내렸습니다.",
     ],
   },
   "event.supplies_crack_hull.1": {
@@ -486,5 +570,47 @@ export const templatesKo = {
       "{targetName}에게 남은 이름은 {judgement}입니다.",
       "아직 숨은 이어지지만, 보트 위의 시간은 쉽게 씻기지 않습니다.",
     ],
+  },
+  "log.judgement.guardian.1": {
+    parts: ["{targetName} - {judgement}.", "위기 속에서 다른 사람을 지킨 행동이 판정의 근거가 됩니다."],
+  },
+  "log.judgement.guardian.2": {
+    parts: ["{targetName}의 판정은 {judgement}입니다.", "살아남는 것보다 함께 버티는 쪽을 택한 기록이 남습니다."],
+  },
+  "log.judgement.selfless.1": {
+    parts: ["{targetName} - {judgement}.", "자기 몫을 내어 준 선택은 심판에서도 지워지지 않습니다."],
+  },
+  "log.judgement.selfless.2": {
+    parts: ["{targetName}의 판정은 {judgement}입니다.", "타인의 생존을 자기 안전보다 앞세운 행동이 확인됩니다."],
+  },
+  "log.judgement.aggressor.1": {
+    parts: ["{targetName} - {judgement}.", "강요와 폭력으로 만든 질서는 죄의 증거로 남습니다."],
+  },
+  "log.judgement.aggressor.2": {
+    parts: ["{targetName}의 판정은 {judgement}입니다.", "두려움을 다스리는 대신 타인에게 돌린 행동이 기록됩니다."],
+  },
+  "log.judgement.conflicted.1": {
+    parts: ["{targetName} - {judgement}.", "돌봄과 위해가 엇비슷하게 남아 하나의 이름으로 단정할 수 없습니다."],
+  },
+  "log.judgement.conflicted.2": {
+    parts: ["{targetName}의 판정은 {judgement}입니다.", "서로 반대되는 선택들이 마지막까지 함께 증거로 남습니다."],
+  },
+  "log.judgement.unproven.1": {
+    parts: ["{targetName} - {judgement}.", "단정할 만큼 반복되거나 강한 행동 증거가 없습니다."],
+  },
+  "log.judgement.unproven.2": {
+    parts: ["{targetName}의 판정은 {judgement}입니다.", "심판은 추측 대신 확인된 행동의 부족을 그대로 기록합니다."],
+  },
+  "log.judgement.unjudged.1": {
+    parts: ["{targetName} - {judgement}.", "판정을 확정할 수 있는 기록이 남지 않았습니다."],
+  },
+  "log.judgement.unjudged.2": {
+    parts: ["{targetName}에게는 {judgement} 판정이 남습니다.", "심판은 없는 증거를 만들어 내지 않습니다."],
+  },
+  "fallback.generic.1": {
+    parts: ["보트 위에서 새로운 선택이 일어납니다.", "심판은 그 결과를 다음 판정의 증거로 기록합니다."],
+  },
+  "fallback.generic.2": {
+    parts: ["예상하지 못한 사건이 사람들의 방향을 바꿉니다.", "아직 이름 붙지 않은 결과도 시험의 기록에는 남습니다."],
   },
 };

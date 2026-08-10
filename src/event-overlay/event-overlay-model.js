@@ -21,6 +21,9 @@ const STRONG_EVENT_IDS = new Set([
   "exile_resisted",
   "failed_exile_violent",
   "voluntary_sacrifice",
+  "emergency_repair",
+  "rescue_signal",
+  "capsize",
 ]);
 
 const STRONG_EVENT_TAGS = new Set([
@@ -42,6 +45,9 @@ const EVENT_TITLES = {
   exile_resisted: { ko: "추방 저항", en: "Exile Resisted" },
   failed_exile_violent: { ko: "폭력 사태", en: "Violence" },
   voluntary_sacrifice: { ko: "희생", en: "Sacrifice" },
+  emergency_repair: { ko: "긴급 수리", en: "Emergency Repair" },
+  rescue_signal: { ko: "구조 신호", en: "Rescue Signal" },
+  capsize: { ko: "전복", en: "Capsize" },
 };
 
 export function buildEventOverlayEvent(game, scenario) {
@@ -60,20 +66,23 @@ export function buildEventOverlayEvent(game, scenario) {
     EVENT_OVERLAY_ASSETS[entry.id] ||
     EVENT_OVERLAY_ASSETS[entry.key] ||
     {};
-  const title = localizedTitle(game, eventId);
-  const subtitle = translate(game, "ui.status.turn", {
-    turn: game.boat?.turn || entry.turn || 0,
-    max_turn: game.boat?.max_turn || 0,
+  const presentationKey = eventPresentationKey(eventId, entry.tags || []);
+  const title = localizedTitle(game, eventId, presentationKey);
+  const subtitle = translate(game, "web.time.elapsed", {
+    elapsed: formatEventTime(entry.elapsedSeconds ?? game.simulation?.elapsedSeconds),
+    duration: formatEventTime(game.simulation?.runDurationSeconds),
   });
   const overlayId = [
     entryIndex,
     eventId,
+    presentationKey,
     entry.variantSeed || entry.turn || game.boat?.turn || 0,
   ].join(":");
 
   return {
     id: overlayId,
     eventId,
+    presentationKey,
     title,
     subtitle,
     actor,
@@ -88,6 +97,11 @@ export function buildEventOverlayEvent(game, scenario) {
       title,
     }),
   };
+}
+
+function formatEventTime(seconds) {
+  const value = Math.max(0, Math.round(Number(seconds || 0)));
+  return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}`;
 }
 
 export function isStrongOverlayEntry(entry) {
@@ -229,11 +243,26 @@ function speakerName(slide, actor, target) {
   return actor?.name || target?.name || "";
 }
 
-function localizedTitle(game, eventId) {
+function localizedTitle(game, eventId, presentationKey) {
   const language = game.language || "ko";
-  const title = EVENT_TITLES[eventId];
+  const title = eventId === "death" && presentationKey !== "death"
+    ? EVENT_TITLES[presentationKey]
+    : EVENT_TITLES[eventId] || EVENT_TITLES[presentationKey];
   if (title) {
     return title[language] || title.ko || title.en;
   }
   return translate(game, "web.event_overlay.major_event");
+}
+
+export function eventPresentationKey(eventId, tags = []) {
+  const tagSet = new Set(tags);
+  if (eventId === "capsize" || tagSet.has("capsized")) return "capsize";
+  if (eventId === "rescue_signal" || tagSet.has("rescue")) return "rescue_signal";
+  if (eventId === "voluntary_sacrifice" || tagSet.has("sacrifice")) return "voluntary_sacrifice";
+  if (["exile_vote", "exile_resisted"].includes(eventId) || tagSet.has("exile") || tagSet.has("exiled")) return "exile_vote";
+  if (eventId === "emergency_repair" || tagSet.has("repair")) return "emergency_repair";
+  if (eventId === "power_storm" || tagSet.has("storm")) return "power_storm";
+  if (["boat_damage", "leak_spreads", "supplies_crack_hull"].includes(eventId) || tagSet.has("damage")) return "boat_damage";
+  if (["panic_outburst", "failed_exile_violent"].includes(eventId) || tagSet.has("violence")) return "panic_outburst";
+  return eventId || "major_event";
 }

@@ -13,6 +13,9 @@ export function createNarrativeLogEntry(state, input) {
     key: input.fallbackKey || input.key || input.id,
     id,
     turn,
+    elapsedSeconds: Math.round(Number(
+      input.elapsedSeconds ?? state.simulation?.elapsedSeconds ?? 0,
+    )),
     eventId: input.eventId || id,
     intent: input.intent || "observe",
     actorId,

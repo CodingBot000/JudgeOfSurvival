@@ -11,6 +11,7 @@ import { voiceProfiles } from "./voice-profiles.js";
 
 export const narrative = {
   storylets,
+  fallbackStoryletId: "fallback.generic",
   templates: {
     en: templatesEn,
     ko: templatesKo,

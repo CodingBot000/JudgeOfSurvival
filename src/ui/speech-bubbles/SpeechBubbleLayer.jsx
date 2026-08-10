@@ -5,9 +5,10 @@ export function SpeechBubbleLayer({ bubble }) {
 
   return (
     <div
-      className="speech-bubble"
+      className={bubble.kind === "reaction" ? "speech-bubble reaction" : "speech-bubble"}
       aria-hidden="true"
       data-character-id={bubble.characterId}
+      data-event-id={bubble.eventId || undefined}
     >
       {bubble.text}
     </div>

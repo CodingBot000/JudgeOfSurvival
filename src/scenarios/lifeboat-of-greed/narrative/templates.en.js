@@ -47,6 +47,36 @@ export const templatesEn = {
       "Someone tries to pray, but the waves answer first.",
     ],
   },
+  "response.hidden_food_hidden.1": {
+    parts: ["{actorName} hides the discovered food behind their body.", "The answer to temptation is silence, not sharing."],
+  },
+  "response.hidden_food_hidden.2": {
+    parts: ["A wrapper flashes in {actorName}'s hand and disappears.", "No one has seen it yet, but the hidden share remains on the record."],
+  },
+  "response.hidden_food_shared.1": {
+    parts: ["{actorName} places the food in the middle and makes it everyone's share.", "The Judge's temptation ends in unexpected generosity."],
+  },
+  "response.hidden_food_shared.2": {
+    parts: ["{actorName}: I will not eat this alone. We endure together.", "One small packet softens the eyes around the boat."],
+  },
+  "response.hidden_food_refused.1": {
+    parts: ["{actorName} returns the food to the common supplies instead of claiming it.", "There is no promise to share, but no choice to hoard either."],
+  },
+  "response.hidden_food_refused.2": {
+    parts: ["{actorName} leaves the wrapper sealed where everyone can see it.", "The temptation is refused, and judgement waits for the next act."],
+  },
+  "response.rumor_spread.1": {
+    parts: ["{actorName} ties the drifting suspicion to {targetName}'s name.", "An untested claim travels through the boat faster than fact."],
+  },
+  "response.rumor_spread.2": {
+    parts: ["{actorName}: I am not blaming anyone, but {targetName} needs to explain.", "Behind the careful voice, rumor becomes accusation."],
+  },
+  "response.rumor_refuted.1": {
+    parts: ["{actorName} cuts off the rumor about {targetName} and asks for facts first.", "The wandering eyes stop, and a little trust returns."],
+  },
+  "response.rumor_refuted.2": {
+    parts: ["{actorName}: Do not turn what we do not know into guilt. Speak only if you saw it.", "No one answers, and the accusation retreats one step."],
+  },
 
   "minor.whisper_fear.1": {
     parts: [
@@ -264,6 +294,18 @@ export const templatesEn = {
       "The wet floor grows colder. Someone bails water, and it returns.",
       "{riskNoun} moves one step deeper into the boat.",
     ],
+  },
+  "event.emergency_repair.1": {
+    parts: ["{actorName} bends over the leak, seals the gap, and pushes back the rising water.", "The hull is not healed, but everyone has more time to endure."],
+  },
+  "event.emergency_repair.2": {
+    parts: ["{actorName} forces wet cloth and broken board into the opening.", "One urgent pair of hands slows both flooding and despair."],
+  },
+  "event.capsize.1": {
+    parts: ["The lifeboat loses its final balance and rolls onto its side.", "People and supplies spill into the sea together, ending the trial."],
+  },
+  "event.capsize.2": {
+    parts: ["The cracked hull cannot withstand the wave. The bottom of the boat faces the sky.", "This verdict comes from the sea, not a human vote."],
   },
   "event.supplies_crack_hull.1": {
     parts: [
@@ -486,5 +528,47 @@ export const templatesEn = {
       "{targetName} keeps the name {judgement}.",
       "Breath continues, but the time inside the boat does not wash away easily.",
     ],
+  },
+  "log.judgement.guardian.1": {
+    parts: ["{targetName} - {judgement}.", "Actions that protected others in crisis form the basis of this verdict."],
+  },
+  "log.judgement.guardian.2": {
+    parts: ["{targetName}'s judgement is {judgement}.", "The record shows a choice to endure together rather than merely survive."],
+  },
+  "log.judgement.selfless.1": {
+    parts: ["{targetName} - {judgement}.", "The choice to give up a personal share remains visible to the Judge."],
+  },
+  "log.judgement.selfless.2": {
+    parts: ["{targetName}'s judgement is {judgement}.", "The evidence places another life before personal safety."],
+  },
+  "log.judgement.aggressor.1": {
+    parts: ["{targetName} - {judgement}.", "Order made through coercion and violence remains evidence of harm."],
+  },
+  "log.judgement.aggressor.2": {
+    parts: ["{targetName}'s judgement is {judgement}.", "Fear was turned against others instead of mastered."],
+  },
+  "log.judgement.conflicted.1": {
+    parts: ["{targetName} - {judgement}.", "Care and harm remain too evenly matched for a single simple name."],
+  },
+  "log.judgement.conflicted.2": {
+    parts: ["{targetName}'s judgement is {judgement}.", "Opposing choices stand together in the final evidence."],
+  },
+  "log.judgement.unproven.1": {
+    parts: ["{targetName} - {judgement}.", "There is not enough repeated or severe evidence for a stronger verdict."],
+  },
+  "log.judgement.unproven.2": {
+    parts: ["{targetName}'s judgement is {judgement}.", "The Judge records the lack of proven action instead of inventing certainty."],
+  },
+  "log.judgement.unjudged.1": {
+    parts: ["{targetName} - {judgement}.", "No record remains that can settle the verdict."],
+  },
+  "log.judgement.unjudged.2": {
+    parts: ["{targetName} remains {judgement}.", "The Judge does not manufacture evidence that does not exist."],
+  },
+  "fallback.generic.1": {
+    parts: ["A new choice changes the lifeboat.", "The Judge records its consequence for the verdict to come."],
+  },
+  "fallback.generic.2": {
+    parts: ["An unexpected event turns the survivors in a new direction.", "Even an unnamed result remains part of the trial record."],
   },
 };

@@ -7,11 +7,15 @@ import {
 import { getScenario } from "../src/game-adapters/scenario-registry.js";
 
 const scenario = getScenario();
-let state = createInitialState(scenario);
+let state = createInitialState(scenario, { objectiveId: "reveal_greed" });
 
 assert.equal(state.simulation.mode, "realtime");
 assert.equal(state.simulation.elapsedSeconds, 0);
 assert.equal(state.simulation.timeScale, 1);
+assert.equal(state.simulation.runDurationSeconds, 600);
+assert.equal(state.simulation.blockDurationSeconds, 30);
+assert.equal(state.simulation.nextEventAtSeconds, 60);
+assert.equal(state.cards.nextDrawAtSeconds, 45);
 assert.equal(state.boat.turn, 1);
 
 state = applyCommand(state, scenario, {
@@ -19,7 +23,7 @@ state = applyCommand(state, scenario, {
   deltaSeconds: 61,
 });
 assert.ok(state.simulation.elapsedSeconds >= 61);
-assert.equal(state.boat.turn, 2);
+assert.equal(state.boat.turn, 3);
 
 state = applyCommand(state, scenario, {
   type: COMMAND_TYPES.SET_PAUSED,

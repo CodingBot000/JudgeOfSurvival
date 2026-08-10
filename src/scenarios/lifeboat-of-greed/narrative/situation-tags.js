@@ -64,10 +64,10 @@ export function buildLifeboatNarrativeContext(state, entry, tools = {}) {
         ? translateKey(tools, entry.params.judgement_key)
         : "",
       judgementKey: entry.params?.judgement_key || "",
-      betrayalCount: target?.betrayal_count || 0,
-      sacrificeCount: target?.sacrifice_count || 0,
-      hypocrisyCount: target?.hypocrisy_count || 0,
-      instigationCount: target?.instigation_count || 0,
+      betrayalCount: countActorEvidence(state, target?.id, ["hoard", "steal", "betray"]),
+      sacrificeCount: countActorEvidence(state, target?.id, ["protect", "share", "sacrifice"]),
+      hypocrisyCount: countActorEvidence(state, target?.id, ["hypocrisy"]),
+      instigationCount: countActorEvidence(state, target?.id, ["incite", "scapegoat"]),
       deathReason: target?.death_reason || "",
       turn: state.boat?.turn ?? entry.turn ?? 0,
       water: state.boat?.water ?? 0,
@@ -81,6 +81,13 @@ export function buildLifeboatNarrativeContext(state, entry, tools = {}) {
   };
 
   return context;
+}
+
+function countActorEvidence(state, actorId, kinds) {
+  if (!actorId) return 0;
+  return (state.actionEvidence || []).filter(
+    (evidence) => evidence.actorId === actorId && kinds.includes(evidence.kind),
+  ).length;
 }
 
 export function resolveLifeboatToken(token, context) {

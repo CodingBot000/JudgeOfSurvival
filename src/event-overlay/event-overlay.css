@@ -10,28 +10,82 @@
 }
 
 .event-overlay-scene-image,
+.event-overlay-atmosphere,
 .event-overlay-scrim {
   position: absolute;
   inset: 0;
 }
 
 .event-overlay-scene-image {
+  z-index: 0;
   background-position: center;
   background-size: cover;
   transform: scale(1.02);
 }
 
+.event-overlay-atmosphere {
+  z-index: 1;
+  pointer-events: none;
+}
+
 .event-overlay-scrim {
+  z-index: 2;
   background:
     linear-gradient(180deg, rgba(0, 0, 0, 0.86), rgba(0, 0, 0, 0.62) 46%, rgba(0, 0, 0, 0.92)),
     rgba(0, 0, 0, 0.72);
+}
+
+.event-overlay.has-scene-image .event-overlay-scrim {
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.56), rgba(0, 0, 0, 0.32) 44%, rgba(0, 0, 0, 0.82)),
+    rgba(0, 0, 0, 0.28);
+}
+
+.event-tone-power_storm .event-overlay-atmosphere,
+.event-tone-boat_damage .event-overlay-atmosphere {
+  background:
+    linear-gradient(111deg, transparent 0 47%, rgba(220, 241, 255, 0.88) 48%, transparent 49% 100%),
+    radial-gradient(circle at 68% 10%, rgba(167, 210, 244, 0.42), transparent 45%);
+  mix-blend-mode: screen;
+  animation: event-lightning-flash 4.4s steps(1, end) infinite;
+}
+
+.event-tone-capsize .event-overlay-atmosphere {
+  background:
+    linear-gradient(180deg, transparent 34%, rgba(7, 46, 64, 0.28) 60%, rgba(0, 18, 31, 0.92)),
+    repeating-radial-gradient(ellipse at 20% 88%, rgba(203, 232, 239, 0.16) 0 2px, transparent 3px 24px);
+  box-shadow: inset 0 0 90px rgba(86, 0, 6, 0.58);
+}
+
+.event-tone-rescue_signal .event-overlay-atmosphere {
+  background:
+    radial-gradient(circle at 82% 28%, rgba(255, 247, 191, 1) 0 2px, rgba(255, 214, 105, 0.48) 4px, transparent 14px),
+    conic-gradient(from 250deg at 82% 28%, transparent 0 43%, rgba(255, 231, 151, 0.18) 48%, transparent 53% 100%);
+  mix-blend-mode: screen;
+  animation: event-rescue-pulse 2.1s ease-in-out infinite;
+}
+
+.event-tone-voluntary_sacrifice .event-overlay-atmosphere {
+  background: radial-gradient(circle at 50% 80%, rgba(58, 131, 163, 0.24), transparent 42%);
+  box-shadow: inset 0 0 100px rgba(2, 23, 34, 0.9);
+}
+
+.event-tone-exile_vote .event-overlay-atmosphere,
+.event-tone-panic_outburst .event-overlay-atmosphere {
+  background: radial-gradient(circle at 50% 55%, transparent 25%, rgba(94, 5, 11, 0.5));
+  box-shadow: inset 0 0 80px rgba(89, 0, 8, 0.72);
+}
+
+.event-tone-emergency_repair .event-overlay-atmosphere {
+  background: radial-gradient(circle at 50% 68%, rgba(73, 218, 178, 0.22), transparent 42%);
+  box-shadow: inset 0 0 80px rgba(7, 82, 70, 0.32);
 }
 
 .event-overlay-topbar {
   position: absolute;
   top: 18px;
   right: 18px;
-  z-index: 2;
+  z-index: 4;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -51,7 +105,7 @@
 }
 
 .event-overlay-action {
-  min-height: 38px;
+  min-height: 53px;
   border-color: rgba(255, 255, 255, 0.22);
   background: rgba(0, 0, 0, 0.7);
   color: #ffffff;
@@ -65,9 +119,9 @@
 
 .event-overlay-stage {
   position: relative;
-  z-index: 1;
-  width: min(1120px, calc(100vw - 40px));
-  min-height: min(640px, calc(100dvh - 96px));
+  z-index: 3;
+  width: min(720px, calc(100% - 40px));
+  min-height: min(300px, calc(100% - 96px));
   display: grid;
   grid-template-columns: minmax(260px, 0.72fr) minmax(320px, 0.9fr);
   gap: 24px;
@@ -95,7 +149,7 @@
 
 .event-overlay-character {
   min-width: 0;
-  width: min(310px, 44vw);
+  width: min(240px, 34%);
   margin: 0;
   display: flex;
   flex-direction: column;
@@ -106,7 +160,7 @@
 .event-overlay-character img {
   display: block;
   width: 100%;
-  max-height: min(560px, 68dvh);
+  max-height: 260px;
   object-fit: contain;
   filter: drop-shadow(0 28px 42px rgba(0, 0, 0, 0.72));
 }
@@ -167,7 +221,7 @@
 
 .event-overlay-copy h2 {
   margin: 0;
-  font-size: clamp(28px, 5vw, 62px);
+  font-size: 32px;
   line-height: 1.02;
   letter-spacing: 0;
 }
@@ -175,7 +229,7 @@
 .event-overlay-description {
   margin: 18px 0 0;
   color: rgba(255, 255, 255, 0.9);
-  font-size: clamp(17px, 2.4vw, 24px);
+  font-size: 18px;
   line-height: 1.5;
   white-space: pre-line;
 }
@@ -201,6 +255,35 @@
   white-space: pre-line;
 }
 
+@keyframes event-lightning-flash {
+  0%,
+  9%,
+  13%,
+  100% {
+    opacity: 0;
+  }
+
+  10%,
+  12% {
+    opacity: 0.78;
+  }
+
+  11% {
+    opacity: 0.18;
+  }
+}
+
+@keyframes event-rescue-pulse {
+  0%,
+  100% {
+    opacity: 0.56;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
 .event-overlay-caption {
   margin-top: 12px;
   color: rgba(255, 255, 255, 0.7);
@@ -218,13 +301,9 @@
     right: 12px;
   }
 
-  .event-overlay-action span {
-    display: none;
-  }
-
   .event-overlay-stage {
     width: 100%;
-    min-height: 100dvh;
+    min-height: 100%;
     grid-template-columns: 1fr;
     align-content: end;
     gap: 14px;
@@ -232,15 +311,15 @@
   }
 
   .event-overlay-characters {
-    max-height: 42dvh;
+    max-height: 150px;
   }
 
   .event-overlay-character {
-    width: min(220px, 80vw);
+    width: min(180px, 80%);
   }
 
   .event-overlay-character img {
-    max-height: 36dvh;
+    max-height: 150px;
   }
 
   .event-overlay-copy {
@@ -255,24 +334,25 @@
 @media (max-height: 520px) and (orientation: landscape) {
   .event-overlay {
     place-items: stretch;
-    padding:
-      max(6px, env(safe-area-inset-top))
-      max(6px, env(safe-area-inset-right))
-      max(6px, env(safe-area-inset-bottom))
-      max(6px, env(safe-area-inset-left));
+    padding: 6px;
     box-sizing: border-box;
   }
 
   .event-overlay-topbar {
-    top: max(8px, env(safe-area-inset-top));
-    right: max(8px, env(safe-area-inset-right));
+    top: 8px;
+    right: 8px;
     gap: 6px;
   }
 
-  .event-overlay-counter,
-  .event-overlay-action {
+  .event-overlay-counter {
     min-height: 32px;
     padding: 0 9px;
+    font-size: 11px;
+  }
+
+  .event-overlay-action {
+    min-height: 53px;
+    padding: 0 11px;
     font-size: 11px;
   }
 
@@ -285,7 +365,7 @@
     align-content: stretch;
     align-items: end;
     gap: 12px;
-    padding: 44px 8px 8px;
+    padding: 62px 8px 8px;
     box-sizing: border-box;
     overflow: hidden;
   }
@@ -302,12 +382,12 @@
   }
 
   .event-overlay-character {
-    width: min(142px, 22vw);
+    width: 142px;
     gap: 5px;
   }
 
   .event-overlay-character img {
-    max-height: calc(100dvh - 116px);
+    max-height: 210px;
   }
 
   .event-overlay-character figcaption {
@@ -325,7 +405,7 @@
   .event-overlay-copy {
     align-self: end;
     width: 100%;
-    max-height: calc(100dvh - 64px);
+    max-height: 300px;
     overflow-y: auto;
     padding: 12px 14px;
     border-radius: 8px;
@@ -343,7 +423,7 @@
   }
 
   .event-overlay-copy h2 {
-    font-size: clamp(20px, 4.8dvh, 28px);
+    font-size: 24px;
     line-height: 1.06;
   }
 
@@ -371,5 +451,11 @@
 
   .event-overlay-caption {
     margin-top: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .event-overlay-atmosphere {
+    animation: none !important;
   }
 }
