@@ -25,7 +25,7 @@ export const lifeboatIntroStoryKo = [
     id: "vale",
     speakerId: "chairman",
     speakerName: "베일",
-    image: "/character/base-cutout/vale_rich.png",
+    image: "/character/base-cutout/vale_rich.webp",
     jobText: "회장",
     roleText: "탐욕, 거래, 특권의 상징",
     lines: [
@@ -43,7 +43,7 @@ export const lifeboatIntroStoryKo = [
     id: "clara",
     speakerId: "nurse",
     speakerName: "클라라",
-    image: "/character/base-cutout/clara_nurse.png",
+    image: "/character/base-cutout/clara_nurse.webp",
     jobText: "간호사",
     roleText: "양심, 희생, 도덕의 기준",
     lines: [
@@ -61,7 +61,7 @@ export const lifeboatIntroStoryKo = [
     id: "grant",
     speakerId: "soldier",
     speakerName: "그랜트",
-    image: "/character/base-cutout/grant_soldier.png",
+    image: "/character/base-cutout/grant_soldier.webp",
     jobText: "군인",
     roleText: "질서, 통제, 강압 가능성",
     lines: [
@@ -79,7 +79,7 @@ export const lifeboatIntroStoryKo = [
     id: "mia",
     speakerId: "influencer",
     speakerName: "미아",
-    image: "/character/base-cutout/mia_influencer.png",
+    image: "/character/base-cutout/mia_influencer.webp",
     jobText: "인플루언서",
     roleText: "여론, 선동, 기록과 이미지",
     lines: [
@@ -97,7 +97,7 @@ export const lifeboatIntroStoryKo = [
     id: "theo",
     speakerId: "elder",
     speakerName: "늙은 테오",
-    image: "/character/base-cutout/theo_old_man.png",
+    image: "/character/base-cutout/theo_old_man.webp",
     jobText: "노년 승객",
     roleText: "약자, 존엄, 도덕적 부담",
     lines: [
@@ -115,7 +115,7 @@ export const lifeboatIntroStoryKo = [
     id: "nox",
     speakerId: "stowaway",
     speakerName: "녹스",
-    image: "/character/base-cutout/nox_hooded_man.png",
+    image: "/character/base-cutout/nox_hooded_man.webp",
     jobText: "밀항자",
     roleText: "의심의 대상, 불신, 마녀사냥",
     lines: [

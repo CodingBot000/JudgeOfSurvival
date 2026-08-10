@@ -106,21 +106,39 @@ const STATUS_OVERVIEW = [
 ];
 
 const PORTRAIT_PATHS = {
-  chairman: "/character/portrait/portrait_vale_rich.png",
-  nurse: "/character/portrait/portrait_clara_nurse.png",
-  soldier: "/character/portrait/portrait_grant_soldier.png",
-  influencer: "/character/portrait/portrait_mia_influencer.png",
-  elder: "/character/portrait/portrait_theo_old_man.png",
-  stowaway: "/character/portrait/portrait_nox_hooded_man.png",
+  chairman: "/character/portrait/portrait_vale_rich.webp",
+  nurse: "/character/portrait/portrait_clara_nurse.webp",
+  soldier: "/character/portrait/portrait_grant_soldier.webp",
+  influencer: "/character/portrait/portrait_mia_influencer.webp",
+  elder: "/character/portrait/portrait_theo_old_man.webp",
+  stowaway: "/character/portrait/portrait_nox_hooded_man.webp",
 };
 
 const CHARACTER_BODY_PATHS = {
-  chairman: "/character/base-cutout/vale_rich.png",
-  nurse: "/character/base-cutout/clara_nurse.png",
-  soldier: "/character/base-cutout/grant_soldier.png",
-  influencer: "/character/base-cutout/mia_influencer.png",
-  elder: "/character/base-cutout/theo_old_man.png",
-  stowaway: "/character/base-cutout/nox_hooded_man.png",
+  chairman: "/character/base-cutout/vale_rich.webp",
+  nurse: "/character/base-cutout/clara_nurse.webp",
+  soldier: "/character/base-cutout/grant_soldier.webp",
+  influencer: "/character/base-cutout/mia_influencer.webp",
+  elder: "/character/base-cutout/theo_old_man.webp",
+  stowaway: "/character/base-cutout/nox_hooded_man.webp",
+};
+
+const BOAT_PORTRAIT_PATHS = {
+  chairman: "/character/boat-portrait/portrait_vale_rich.webp",
+  nurse: "/character/boat-portrait/portrait_clara_nurse.webp",
+  soldier: "/character/boat-portrait/portrait_grant_soldier.webp",
+  influencer: "/character/boat-portrait/portrait_mia_influencer.webp",
+  elder: "/character/boat-portrait/portrait_theo_old_man.webp",
+  stowaway: "/character/boat-portrait/portrait_nox_hooded_man.webp",
+};
+
+const BOAT_CHARACTER_BODY_PATHS = {
+  chairman: "/character/boat-cutout/vale_rich.webp",
+  nurse: "/character/boat-cutout/clara_nurse.webp",
+  soldier: "/character/boat-cutout/grant_soldier.webp",
+  influencer: "/character/boat-cutout/mia_influencer.webp",
+  elder: "/character/boat-cutout/theo_old_man.webp",
+  stowaway: "/character/boat-cutout/nox_hooded_man.webp",
 };
 
 const SCENE_POSITIONS = {
@@ -1673,13 +1691,13 @@ function LifeboatVisual({ game, speechBubbles, t }) {
               <div className="boat-character-figure" aria-hidden="true">
                 <img
                   className="boat-character-portrait"
-                  src={portraitPath(character)}
+                  src={boatPortraitPath(character)}
                   alt=""
                   draggable="false"
                 />
                 <img
                   className="boat-character-body"
-                  src={characterBodyPath(character)}
+                  src={characterBoatBodyPath(character)}
                   alt=""
                   draggable="false"
                 />
@@ -1784,11 +1802,19 @@ function focusReaction(game, character) {
 }
 
 function portraitPath(character) {
-  return PORTRAIT_PATHS[character.id] || "/character/portrait/portrait_nox_hooded_man.png";
+  return PORTRAIT_PATHS[character.id] || "/character/portrait/portrait_nox_hooded_man.webp";
 }
 
 function characterBodyPath(character) {
-  return CHARACTER_BODY_PATHS[character.id] || "/character/base-cutout/nox_hooded_man.png";
+  return CHARACTER_BODY_PATHS[character.id] || "/character/base-cutout/nox_hooded_man.webp";
+}
+
+function boatPortraitPath(character) {
+  return BOAT_PORTRAIT_PATHS[character.id] || "/character/boat-portrait/portrait_nox_hooded_man.webp";
+}
+
+function characterBoatBodyPath(character) {
+  return BOAT_CHARACTER_BODY_PATHS[character.id] || "/character/boat-cutout/nox_hooded_man.webp";
 }
 
 function Meter({ label, value, max, delta = 0 }) {
