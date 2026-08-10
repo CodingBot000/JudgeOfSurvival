@@ -58,15 +58,24 @@ body {
 
 .game-stage {
   position: absolute;
+  overflow: hidden;
+  isolation: isolate;
+  background: #030405;
+}
+
+.game-stage.mobile-stage {
   left: 50%;
   top: 50%;
   width: 800px;
   height: 375px;
-  overflow: hidden;
-  isolation: isolate;
-  background: #030405;
   transform: translate(-50%, -50%) scale(var(--game-stage-scale, 1));
   transform-origin: center center;
+}
+
+.game-stage.desktop-stage {
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .intro-screen {

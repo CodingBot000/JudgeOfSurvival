@@ -192,8 +192,10 @@ const MUSIC_TRACKS = {
 };
 
 const MUSIC_ENABLED = true;
-const GAME_STAGE_WIDTH = 800;
-const GAME_STAGE_HEIGHT = 375;
+const MOBILE_STAGE_WIDTH = 800;
+const MOBILE_STAGE_HEIGHT = 375;
+const DESKTOP_STAGE_MIN_WIDTH = 960;
+const DESKTOP_STAGE_MIN_HEIGHT = 500;
 
 const cx = (...parts) => parts.filter(Boolean).join(" ");
 
@@ -204,48 +206,64 @@ function createSessionSeed() {
   return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0 || 1;
 }
 
-function FixedGameStage({ children }) {
-  const scale = useFixedStageScale();
+function ResponsiveGameStage({ children }) {
+  const { mode, scale } = useResponsiveStageLayout();
 
   return (
     <div className="game-viewport">
-      <div className="game-stage" style={{ "--game-stage-scale": scale }}>
+      <div
+        className={cx("game-stage", `${mode}-stage`)}
+        data-stage-mode={mode}
+        style={{ "--game-stage-scale": scale }}
+      >
         {children}
       </div>
     </div>
   );
 }
 
-function useFixedStageScale() {
-  const [scale, setScale] = useState(1);
+function useResponsiveStageLayout() {
+  const [layout, setLayout] = useState({ mode: "mobile", scale: 1 });
 
   useLayoutEffect(() => {
-    const updateScale = () => {
+    const updateLayout = () => {
       const viewport = window.visualViewport;
-      const width = viewport?.width || window.innerWidth || GAME_STAGE_WIDTH;
-      const height = viewport?.height || window.innerHeight || GAME_STAGE_HEIGHT;
+      const width = viewport?.width || window.innerWidth || MOBILE_STAGE_WIDTH;
+      const height = viewport?.height || window.innerHeight || MOBILE_STAGE_HEIGHT;
+      const desktop =
+        width >= DESKTOP_STAGE_MIN_WIDTH && height >= DESKTOP_STAGE_MIN_HEIGHT;
       const nextScale = Math.max(
         0.1,
-        Math.min(width / GAME_STAGE_WIDTH, height / GAME_STAGE_HEIGHT),
+        Math.min(width / MOBILE_STAGE_WIDTH, height / MOBILE_STAGE_HEIGHT),
       );
-      setScale((current) => (Math.abs(current - nextScale) < 0.001 ? current : nextScale));
+      const nextLayout = {
+        mode: desktop ? "desktop" : "mobile",
+        scale: desktop ? 1 : nextScale,
+      };
+
+      setLayout((current) =>
+        current.mode === nextLayout.mode &&
+        Math.abs(current.scale - nextLayout.scale) < 0.001
+          ? current
+          : nextLayout,
+      );
     };
 
-    updateScale();
-    window.addEventListener("resize", updateScale);
-    window.addEventListener("orientationchange", updateScale);
-    window.visualViewport?.addEventListener("resize", updateScale);
-    window.visualViewport?.addEventListener("scroll", updateScale);
+    updateLayout();
+    window.addEventListener("resize", updateLayout);
+    window.addEventListener("orientationchange", updateLayout);
+    window.visualViewport?.addEventListener("resize", updateLayout);
+    window.visualViewport?.addEventListener("scroll", updateLayout);
 
     return () => {
-      window.removeEventListener("resize", updateScale);
-      window.removeEventListener("orientationchange", updateScale);
-      window.visualViewport?.removeEventListener("resize", updateScale);
-      window.visualViewport?.removeEventListener("scroll", updateScale);
+      window.removeEventListener("resize", updateLayout);
+      window.removeEventListener("orientationchange", updateLayout);
+      window.visualViewport?.removeEventListener("resize", updateLayout);
+      window.visualViewport?.removeEventListener("scroll", updateLayout);
     };
   }, []);
 
-  return scale;
+  return layout;
 }
 
 export default function App() {
@@ -682,16 +700,16 @@ export default function App() {
 
   if (appScreen === "intro") {
     return (
-      <FixedGameStage>
+      <ResponsiveGameStage>
         <GameMusic track={musicTrack} />
         <IntroScreen onStart={() => setAppScreen("mainMenu")} />
-      </FixedGameStage>
+      </ResponsiveGameStage>
     );
   }
 
   if (appScreen === "mainMenu") {
     return (
-      <FixedGameStage>
+      <ResponsiveGameStage>
         <GameMusic track={musicTrack} />
         <MainMenuScreen
           hasSavedGame={hasSavedGame}
@@ -700,13 +718,13 @@ export default function App() {
           onContinue={continueSavedGame}
           onPlayChapter={openIntroStory}
         />
-      </FixedGameStage>
+      </ResponsiveGameStage>
     );
   }
 
   if (appScreen === "introStory") {
     return (
-      <FixedGameStage>
+      <ResponsiveGameStage>
         <GameMusic track={musicTrack} />
         <IntroStoryScreen
           entry={lifeboatIntroStoryKo[introStoryIndex]}
@@ -717,13 +735,13 @@ export default function App() {
           onSkip={openObjectiveSelection}
           onPlay={openObjectiveSelection}
         />
-      </FixedGameStage>
+      </ResponsiveGameStage>
     );
   }
 
   if (appScreen === "objective") {
     return (
-      <FixedGameStage>
+      <ResponsiveGameStage>
         <GameMusic track={musicTrack} />
         <ObjectiveSelectionScreen
           objectives={scenario.objectives || []}
@@ -731,12 +749,12 @@ export default function App() {
           onConfirm={beginTrial}
           onBack={() => setAppScreen("introStory")}
         />
-      </FixedGameStage>
+      </ResponsiveGameStage>
     );
   }
 
   return (
-    <FixedGameStage>
+    <ResponsiveGameStage>
       <GameMusic track={musicTrack} />
       <div className={cx("app-shell", debugOpen && "debug-open")}>
         <header className="app-header">
@@ -931,7 +949,7 @@ export default function App() {
         onClose={closeEventOverlay}
       />
       </div>
-    </FixedGameStage>
+    </ResponsiveGameStage>
   );
 }
 
