@@ -5,49 +5,49 @@ const CHAPTERS = [
     id: 1,
     ko: "구명보트",
     en: "Lifeboat of Greed",
-    image: "/background/ch_1.png",
+    image: "/background/ch_1.webp",
     unlocked: true,
   },
   {
     id: 2,
     ko: "산악 대피소",
     en: "Shelter of Selfishness",
-    image: "/background/ch_2.png",
+    image: "/background/ch_2.webp",
     unlocked: false,
   },
   {
     id: 3,
     ko: "지하 벙커",
     en: "Bunker of Betrayal",
-    image: "/background/ch_3.png",
+    image: "/background/ch_3.webp",
     unlocked: false,
   },
   {
     id: 4,
     ko: "병원 대피",
     en: "Ward of Desperation",
-    image: "/background/ch_4.png",
+    image: "/background/ch_4.webp",
     unlocked: false,
   },
   {
     id: 5,
     ko: "고층 빌딩 화재",
     en: "Tower of Panic",
-    image: "/background/ch_5.png",
+    image: "/background/ch_5.webp",
     unlocked: false,
   },
   {
     id: 6,
     ko: "우주정거장",
     en: "Station of Isolation",
-    image: "/background/ch_6.png",
+    image: "/background/ch_6.webp",
     unlocked: false,
   },
   {
     id: 7,
     ko: "중세 지하감옥",
     en: "Dungeon of Cruelty",
-    image: "/background/ch_7.png",
+    image: "/background/ch_7.webp",
     unlocked: false,
   },
 ];
@@ -59,7 +59,7 @@ export function MainMenuScreen({ onPlayChapter }) {
     <main className="main-menu-screen" aria-label="Main menu">
       <img
         className="main-menu-background"
-        src="/background/background_main.png"
+        src="/background/background_main.webp"
         alt=""
         aria-hidden="true"
         draggable="false"

@@ -718,7 +718,7 @@ function IntroScreen({ onStart }) {
     <main className="intro-screen" aria-label="Game intro">
       <img
         className="intro-scene-image"
-        src="/background/intro_scene.png"
+        src="/background/intro_scene.webp"
         alt=""
         aria-hidden="true"
         draggable="false"
