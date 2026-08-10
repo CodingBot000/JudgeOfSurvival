@@ -1515,7 +1515,7 @@ button:disabled {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center top;
+  object-position: center 22%;
   transform-origin: 50% 0;
   transform: translate3d(0, 0, 0) scale(1.035);
   animation: ocean-far-swell 13s ease-in-out infinite alternate;
